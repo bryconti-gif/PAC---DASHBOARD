@@ -1,24 +1,17 @@
 # =====================================================================
 # DASHBOARD GAPMINDER - PAC
 # "¿Cuánto vale el ingreso para vivir más?"
-#
-# Idea rectora: la relación ingreso–longevidad (curva de Preston) no es
-# una foto fija. El dashboard separa tres cosas que suelen confundirse:
-#   (a) cuánto de la longevidad se asocia al ingreso,
-#   (b) cuánto se debe a otros factores que desplazan la curva en el tiempo,
-#   (c) cómo cambian estas conclusiones al ponderar por población.
-#
-# Dos tipos de filtro (pregunta guía 1 de la rúbrica):
-#   * Año de corte  -> "fotografías" (donut, curva de Preston, mapa, modelo de corte)
-#   * Rango de años -> "series" y comparaciones entre dos fechas
-# Ambos se combinan con el filtro global de continentes.
+# =====================================================================
+
+# =====================================================================
+# 0. LIBRERÍAS Y ESTABLECIMIENTO DE FUNCIONES
 # =====================================================================
 
 library(shiny)
 library(bslib)
 library(plotly)
 library(DT)
-source("funciones.R", encoding = "UTF-8")   # carga dplyr, tidyr, ggplot2, gapminder, scales
+source("funciones.R", encoding = "UTF-8")
 
 tema_gg <- theme_minimal(base_size = 12) +
   theme(plot.title = element_text(face = "bold"), legend.position = "bottom")
@@ -46,87 +39,87 @@ ui <- fluidPage(
               margin: .7rem 0; border-radius: 4px; font-size: .92rem; }
     .well-sm { background: #f8f9fa; border-radius: 6px; padding: .8rem; margin-bottom: .8rem; }
   "))),
-  titlePanel("¿Cuánto vale el ingreso para vivir más? Dashboard de desarrollo humano (Gapminder, 1952–2007)",
+  titlePanel("¿Cuánto explica el ingreso la longevidad? Dashboard de desarrollo humano (Gapminder, 1952–2007)",
              windowTitle = "Dashboard Gapminder"),
-
+  
   sidebarLayout(
     sidebarPanel(
       width = 3,
       h5("Filtros globales"),
-      checkboxGroupInput("continentes", "Continentes (afecta a todo el dashboard):",
+      checkboxGroupInput("continentes", "Continentes (aplican a todo el dashboard):",
                          choices = levels(datos_base$continente),
                          selected = levels(datos_base$continente)),
       hr(),
-      sliderInput("corte", "Año de corte (gráficos de un solo año):",
+      sliderInput("corte", "Año de corte (gráficos de corte transversal):",
                   min = 1952, max = 2007, value = 2007, step = 5, sep = "",
                   animate = animationOptions(interval = 1800)),
-      sliderInput("rango", "Rango de años (series y comparaciones):",
+      sliderInput("rango", "Rango de años (series temporales y comparaciones):",
                   min = 1952, max = 2007, value = c(1952, 2007), step = 5, sep = ""),
-      helpText("El año de corte alimenta el donut, la curva de Preston, el mapa, la ponderación por continente y el modelo de corte. ",
-               "El rango alimenta las áreas, la descomposición, las trayectorias, los retrocesos, la convergencia y el modelo de panel."),
+      helpText("El año de corte alimenta el gráfico de dona, la curva de Preston, el mapa, la ponderación por continente y el modelo de corte transversal. ",
+               "El rango de años alimenta las áreas apiladas, la descomposición, las trayectorias, los retrocesos, la convergencia y el modelo de panel."),
       hr(),
       uiOutput("muestra")
     ),
-
+    
     mainPanel(
       width = 9,
       tabsetPanel(
         id = "tabs",
-
+        
         # ---------------------------------------------------------- Resumen
         tabPanel("Resumen", br(),
                  uiOutput("tarjetas"),
                  br(),
-                 h4("Preguntas que responde este dashboard"),
+                 h4("Preguntas que aborda este dashboard"),
                  tags$ol(
-                   tags$li(strong("Población: "), "¿cuánta gente vive realmente en países con cada nivel de esperanza de vida y cómo cambió?"),
-                   tags$li(strong("Curva de Preston: "), "¿qué parte de la longevidad se asocia al ingreso y qué países viven más o menos de lo que su ingreso predice?"),
-                   tags$li(strong("Ingreso vs. otros factores: "), "del avance entre dos fechas, ¿cuánto se asocia a crecer económicamente y cuánto a otros factores?"),
-                   tags$li(strong("Trayectorias: "), "¿cómo se movieron países concretos: a lo largo de la curva o desplazándola?"),
-                   tags$li(strong("Retrocesos: "), "¿cuándo y dónde cayó la esperanza de vida?"),
-                   tags$li(strong("Convergencia: "), "¿se reducen las brechas y cambia la respuesta si ponderamos por población?"),
-                   tags$li(strong("Mapa: "), "¿dónde se concentran los países que superan o defraudan a su ingreso?"),
-                   tags$li(strong("Modelamiento: "), "¿qué asociaciones sobreviven al controlar por continente, tiempo y tamaño, y con qué límites?")
+                   tags$li(strong("Población: "), "¿cuántas personas residen efectivamente en países según su nivel de esperanza de vida y cómo evolucionó esa distribución?"),
+                   tags$li(strong("Curva de Preston: "), "¿qué proporción de la longevidad se asocia al ingreso y qué países se ubican por encima o por debajo de lo que su ingreso predice?"),
+                   tags$li(strong("Ingreso vs. otros factores: "), "en el avance entre dos fechas, ¿qué parte se asocia al crecimiento económico y qué parte a factores ajenos al ingreso?"),
+                   tags$li(strong("Trayectorias: "), "¿cómo se desplazaron países específicos: a lo largo de la curva de Preston o desplazándola?"),
+                   tags$li(strong("Retrocesos: "), "¿cuándo y dónde disminuyó la esperanza de vida entre cortes consecutivos?"),
+                   tags$li(strong("Convergencia: "), "¿se reducen las brechas entre países y cómo cambia la respuesta al ponderar por población?"),
+                   tags$li(strong("Mapa: "), "¿dónde se concentran los países que superan o quedan por debajo de lo que su ingreso predice?"),
+                   tags$li(strong("Modelamiento: "), "¿qué asociaciones persisten al controlar por continente, tiempo y tamaño poblacional, y con qué limitaciones?")
                  ),
-                 interp(strong("Interpretación de los resultados. "),
-                        "La información y gráficos mostrados, se deben tomar a nivel de asociaciones observadas en 142 países, no como efectos causales. ",
-                        "La unidad de observación es el país-año y cada indicador declara su denominador (número de países o población).")),
-
+                 interp(strong("Alcance interpretativo. "),
+                        "Los resultados y gráficos presentados corresponden a asociaciones observadas en 142 países y no deben interpretarse como efectos causales. ",
+                        "La unidad de observación es el país-año y cada indicador declara explícitamente su denominador (número de países o población).")),
+        
         # ------------------------------------------------------------ 1
         tabPanel("1 · Población", br(),
                  fluidRow(column(5, plotlyOutput("donut", height = "390px")),
                           column(7, plotlyOutput("area", height = "390px"))),
                  uiOutput("txt_poblacion")),
-
+        
         # ------------------------------------------------------------ 2
         tabPanel("2 · Curva de Preston", br(),
                  fluidRow(column(7, plotlyOutput("preston", height = "450px")),
                           column(5, plotlyOutput("brechas", height = "450px"))),
-                 fluidRow(column(4, sliderInput("n_res", "Países a mostrar en cada extremo:",
+                 fluidRow(column(4, sliderInput("n_res", "Países a mostrar en cada extremo de la brecha:",
                                                 min = 3, max = 12, value = 7, step = 1)),
                           column(8, uiOutput("txt_preston"))),
                  hr(),
-                 h5("¿La curva se mueve con el tiempo?"),
-                 fluidRow(column(4, checkboxGroupInput("anios_curva", "Años de las curvas:",
+                 h5("¿Se desplaza la curva a lo largo del tiempo?"),
+                 fluidRow(column(4, checkboxGroupInput("anios_curva", "Años a representar en las curvas:",
                                                        choices = anios_disp, selected = c(1952, 1977, 2007), inline = TRUE)),
                           column(8, plotlyOutput("curvas", height = "380px"))),
                  uiOutput("txt_curva")),
-
+        
         # ------------------------------------------------------------ 3
         tabPanel("3 · Ingreso vs. otros factores", br(),
                  fluidRow(
                    column(3,
                           div(class = "well-sm",
-                              radioButtons("criterio", "Ordenar países por:",
+                              radioButtons("criterio", "Criterio de ordenamiento de países:",
                                            choices = c("Mayor avance no asociado al ingreso" = "mejor",
                                                        "Mayor rezago frente a lo que su ingreso permitía" = "peor")),
-                              sliderInput("n_dec", "Países a mostrar:", min = 5, max = 20, value = 10, step = 1),
+                              sliderInput("n_dec", "Número de países a mostrar:", min = 5, max = 20, value = 10, step = 1),
                               checkboxInput("pond_dec", "Ponderar por población inicial en el resumen por continente", FALSE))),
                    column(9, plotlyOutput("decomp_paises", height = "470px"))),
                  fluidRow(column(6, plotlyOutput("decomp_cont", height = "360px")),
                           column(6, DTOutput("tab_decomp"))),
                  uiOutput("txt_decomp")),
-
+        
         # ------------------------------------------------------------ 4
         tabPanel("4 · Trayectorias", br(),
                  selectizeInput("paises", "Países a comparar (máximo 8):",
@@ -136,23 +129,23 @@ ui <- fluidPage(
                  plotlyOutput("trayectorias", height = "500px"),
                  uiOutput("txt_tray"),
                  DTOutput("tab_tray")),
-
+        
         # ------------------------------------------------------------ 5
         tabPanel("5 · Retrocesos", br(),
-                 fluidRow(column(4, sliderInput("n_caidas", "Caídas a mostrar:", min = 5, max = 25, value = 12, step = 1)),
+                 fluidRow(column(4, sliderInput("n_caidas", "Número de caídas a mostrar:", min = 5, max = 25, value = 12, step = 1)),
                           column(8, uiOutput("txt_caidas"))),
                  fluidRow(column(7, plotlyOutput("caidas_top", height = "470px")),
                           column(5, plotlyOutput("caidas_tiempo", height = "470px"))),
-                 h5("Detalle de todas las caídas con los filtros actuales"),
+                 h5("Detalle de todas las caídas con los filtros activos"),
                  DTOutput("tab_caidas")),
-
+        
         # ------------------------------------------------------------ 6
         tabPanel("6 · Convergencia y ponderación", br(),
                  fluidRow(column(6, plotlyOutput("conv_media", height = "350px")),
                           column(6, plotlyOutput("conv_sd", height = "350px"))),
                  fluidRow(column(7, plotlyOutput("pond_cont", height = "370px")),
                           column(5, uiOutput("txt_pond")))),
-
+        
         # ------------------------------------------------------------ 7
         tabPanel("7 · Mapa", br(),
                  selectInput("var_mapa", "Variable a mapear (año de corte):",
@@ -162,15 +155,15 @@ ui <- fluidPage(
                              width = "100%"),
                  plotlyOutput("mapa", height = "520px"),
                  uiOutput("txt_mapa")),
-
+        
         # ------------------------------------------------------------ 8
         tabPanel("8 · Modelamiento", br(),
                  div(class = "well-sm",
                      fluidRow(
-                       column(4, radioButtons("base_modelo", "Datos del modelo:",
+                       column(4, radioButtons("base_modelo", "Fuente de datos del modelo:",
                                               choices = c("Corte transversal (año de corte)" = "corte",
                                                           "Panel (rango de años)" = "panel"))),
-                       column(4, checkboxGroupInput("terminos", "Términos del modelo:",
+                       column(4, checkboxGroupInput("terminos", "Términos incluidos en el modelo:",
                                                     choices = c("log10 PIB per cápita" = "log_pib",
                                                                 "Continente" = "continente",
                                                                 "Tendencia temporal (solo panel)" = "anio",
@@ -178,33 +171,33 @@ ui <- fluidPage(
                                                                 "Interacción ingreso × continente" = "interaccion"),
                                                     selected = c("log_pib", "continente"))),
                        column(4, checkboxInput("robusto", "Errores estándar agrupados por país (solo panel)", TRUE),
-                              helpText("En panel cada país aparece varias veces: sin agrupar, los errores estándar se subestiman.")))),
+                              helpText("En el panel cada país aparece varias veces: sin agrupar, los errores estándar se subestiman.")))),
                  uiOutput("txt_modelo"),
                  fluidRow(column(7, plotlyOutput("coef_plot", height = "340px")),
-                          column(5, h5("Ajuste del modelo"), tableOutput("tab_metricas"),
+                          column(5, h5("Bondad de ajuste del modelo"), tableOutput("tab_metricas"),
                                  h5("Años asociados a duplicar el ingreso"), tableOutput("tab_efecto"))),
                  h5("Coeficientes (IC 95 %)"),
                  DTOutput("tab_coef"),
                  hr(),
-                 h5("Diagnóstico de los supuestos"),
+                 h5("Diagnóstico de supuestos"),
                  fluidRow(column(6, plotlyOutput("diag_res", height = "340px")),
                           column(6, plotlyOutput("diag_qq", height = "340px"))),
                  hr(),
-                 h5("¿Mejora el modelo al añadir términos? (modelos anidados con los datos seleccionados)"),
+                 h5("¿Mejora el ajuste al añadir términos? (modelos anidados con los datos seleccionados)"),
                  DTOutput("tab_comp"),
                  hr(),
-                 h5("Simulador: ¿qué esperanza de vida es consistente con un ingreso dado?"),
+                 h5("Simulador: esperanza de vida consistente con un ingreso dado"),
                  fluidRow(column(3, numericInput("sim_ingreso", "PIB per cápita (US$):", value = 5000, min = 200, max = 120000, step = 500)),
                           column(3, selectInput("sim_cont", "Continente:", choices = levels(datos_base$continente), selected = "América")),
                           column(3, sliderInput("sim_anio", "Año:", min = 1952, max = 2007, value = 2007, step = 5, sep = ""))),
                  uiOutput("sim")),
-
+        
         # ------------------------------------------------------------ Datos
         tabPanel("Datos y método", br(),
                  h4("Diccionario de variables"),
                  DTOutput("tab_dicc"),
                  br(),
-                 interp(strong("Alcance. "), "142 países, 12 cortes quinquenales (1952–2007), 1 704 observaciones país-año. ",
+                 interp(strong("Cobertura y limitaciones. "), "142 países, 12 cortes quinquenales (1952–2007), 1 704 observaciones país-año. ",
                         "Los valores anteriores a las encuestas modernas provienen de reconstrucciones históricas; se recomienda interpretar diferencias pequeñas con cautela."),
                  h4("Datos filtrados (rango de años y continentes)"),
                  downloadButton("descarga", "Descargar CSV"),
@@ -219,34 +212,28 @@ ui <- fluidPage(
 # 2. LÓGICA DEL SERVIDOR
 # =====================================================================
 server <- function(input, output, session) {
-
-  # ------------------------------------------------------------------
-  # Expresiones reactivas: cada una se recalcula SOLO cuando cambia alguno
-  # de los inputs que usa (pregunta guía 3). Por ejemplo, mover "corte" no
-  # recalcula datos_rango() ni los gráficos de series.
-  # ------------------------------------------------------------------
   datos_cont <- reactive({
     validate(need(length(input$continentes) > 0, "Selecciona al menos un continente."))
     datos_base %>% filter(continente %in% input$continentes)
   })
   datos_corte <- reactive(datos_cont() %>% filter(year == input$corte))
   datos_rango <- reactive(datos_cont() %>% filter(year >= input$rango[1], year <= input$rango[2]))
-
+  
   rango_valido <- function() {
     validate(need(input$rango[1] < input$rango[2],
                   "El rango de años debe abarcar al menos dos cortes distintos."))
   }
-
-  # Muestra activa: denominadores explícitos
+  
+  # Muestra activa:
   output$muestra <- renderUI({
     d <- datos_corte()
     r <- datos_rango()
     div(class = "small text-muted",
-        HTML(sprintf("<b>Muestra de corte (%d):</b> %d países, %s.<br><b>Serie:</b> %d–%d, %d observaciones país-año.",
+        HTML(sprintf("<b>Muestra de corte (%d):</b> %d países, %s.<br><b>Serie temporal:</b> %d–%d, %d observaciones país-año.",
                      input$corte, n_distinct(d$country), fmt_pob(sum(d$pop)),
                      input$rango[1], input$rango[2], nrow(r))))
   })
-
+  
   # ------------------------------------------------------------------
   # Resumen
   # ------------------------------------------------------------------
@@ -260,14 +247,14 @@ server <- function(input, output, session) {
     fluidRow(
       column(3, tarjeta("Muestra", paste(nrow(d), "países"), paste(fmt_pob(sum(d$pop)), "en", input$corte))),
       column(3, tarjeta("Esperanza de vida", sprintf("%.1f años", lw),
-                        sprintf("ponderada por población (simple: %.1f)", ls))),
+                        sprintf("ponderada por población (media simple: %.1f)", ls))),
       column(3, tarjeta("Población en países < 60 años", percent(p60, accuracy = 0.1),
-                        "de los habitantes de la muestra")),
+                        "del total de habitantes de la muestra")),
       column(3, tarjeta("Duplicar el ingreso", sprintf("%+.1f años", b * log10(2)),
                         "asociación transversal, no causal"))
     )
   })
-
+  
   # ------------------------------------------------------------------
   # 1 · Población por tramo de esperanza de vida
   # ------------------------------------------------------------------
@@ -287,7 +274,7 @@ server <- function(input, output, session) {
             marker = list(colors = unname(colores_tramo[as.character(d$tramo_vida)]))) %>%
       layout(
         title = list(
-          text = paste0("Población por tramo de esperanza de vida, ", input$corte),
+          text = paste0("Distribución de la población por tramo de esperanza de vida, ", input$corte),
           y = 0.96,
           yanchor = "top"
         ),
@@ -295,7 +282,7 @@ server <- function(input, output, session) {
         showlegend = FALSE
       )
   })
-
+  
   output$area <- renderPlotly({
     d0 <- datos_rango() %>%
       group_by(year, tramo_vida) %>%
@@ -313,24 +300,24 @@ server <- function(input, output, session) {
       geom_area(aes(group = tramo_vida), colour = "white", linewidth = 0.2) +
       scale_y_continuous(labels = percent) +
       scale_fill_manual(values = colores_tramo, name = NULL) +
-      labs(title = "¿Dónde vive la población? Composición por tramo", x = NULL, y = "% de la población de la muestra") +
+      labs(title = "Composición de la población por tramo de esperanza de vida", x = NULL, y = "% de la población de la muestra") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.15))
   })
-
+  
   output$txt_poblacion <- renderUI({
     rango_valido()
     r <- datos_rango() %>%
       mutate(bajo = lifeExp < 60) %>%
       group_by(year) %>%
       summarise(p = sum(pop[bajo]) / sum(pop), .groups = "drop")
-    interp(strong("Lectura. "),
-           sprintf("En %d, el %s de la población de la muestra vivía en países con esperanza de vida menor a 60 años; en %d, el %s. ",
+    interp(strong("Interpretación. "),
+           sprintf("En %d, el %s de la población de la muestra residía en países con esperanza de vida inferior a 60 años; en %d, el %s. ",
                    input$rango[1], percent(r$p[r$year == input$rango[1]], accuracy = 0.1),
                    input$rango[2], percent(r$p[r$year == input$rango[2]], accuracy = 0.1)),
-           "El donut cuenta personas, no países: un país pequeño y uno gigante pesan distinto, y por eso la imagen puede diferir mucho de la que se obtiene contando países.")
+           "El gráfico de dona cuenta personas y no países: un país pequeño y uno muy poblado tienen pesos distintos, por lo que la imagen puede diferir sustancialmente de la que se obtiene contando países.")
   })
-
+  
   # ------------------------------------------------------------------
   # 2 · Curva de Preston
   # ------------------------------------------------------------------
@@ -349,12 +336,12 @@ server <- function(input, output, session) {
       scale_x_log10(labels = dollar) +
       scale_size(range = c(1.5, 14), guide = "none") +
       scale_colour_manual(values = paleta_cont, name = NULL) +
-      labs(title = paste0("Ingreso y longevidad, ", input$corte, " (tamaño = población)"),
+      labs(title = paste0("Relación entre\n ingreso y longevidad, ", input$corte, " (tamaño = población)"),
            x = "PIB per cápita (escala logarítmica)", y = "Esperanza de vida (años)") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
   })
-
+  
   output$brechas <- renderPlotly({
     d <- datos_corte()
     validate(need(nrow(d) >= 3, "La muestra tiene muy pocos países."))
@@ -371,23 +358,23 @@ server <- function(input, output, session) {
       geom_col(show.legend = FALSE) +
       coord_flip() +
       scale_fill_manual(values = c("TRUE" = "#2166AC", "FALSE" = "#B2182B")) +
-      labs(title = "Viven más (azul) o menos (rojo) de lo que su ingreso predice",
+      labs(title = "Esperanza de vida según\n predición del ingreso",
            x = NULL, y = "Brecha de Preston (años)") +
       tema_gg
     ggplotly(p, tooltip = "text")
   })
-
+  
   output$txt_preston <- renderUI({
     d <- datos_corte()
     validate(need(nrow(d) >= 3, "La muestra tiene muy pocos países."))
     m <- lm(lifeExp ~ log_pib, data = d)
-    interp(strong("Lectura. "),
-           sprintf("En %d, en esta muestra, cada duplicación del PIB per cápita se asocia con %+.1f años más de esperanza de vida (R² = %.2f, n = %d). ",
+    interp(strong("Interpretación. "),
+           sprintf("En %d, en esta muestra, cada duplicación del PIB per cápita se asocia con %+.1f años adicionales de esperanza de vida (R² = %.2f, n = %d). ",
                    input$corte, coef(m)[["log_pib"]] * log10(2), summary(m)$r.squared, nrow(d)),
-           "La relación es cóncava: el mismo aumento de ingreso rinde mucho más en países pobres. ",
-           "Las barras muestran la brecha frente a la curva de los 142 países: ahí aparecen los casos que el ingreso no explica (políticas sanitarias eficaces, o epidemias y conflictos).")
+           "La relación es cóncava: un mismo incremento absoluto de ingreso produce mayores retornos en salud en países de ingreso bajo. ",
+           "Las barras muestran la brecha frente a la curva ajustada con los 142 países: allí se identifican los casos que el ingreso no explica (políticas sanitarias eficaces, epidemias o conflictos).")
   })
-
+  
   output$curvas <- renderPlotly({
     anios <- sort(as.numeric(input$anios_curva))
     validate(need(length(anios) >= 2, "Selecciona al menos dos años para comparar las curvas."))
@@ -403,7 +390,7 @@ server <- function(input, output, session) {
       tema_gg
     ggplotly(p) %>% layout(legend = list(orientation = "h", y = -0.2))
   })
-
+  
   output$txt_curva <- renderUI({
     anios <- sort(as.numeric(input$anios_curva))
     validate(need(length(anios) >= 2, "Selecciona al menos dos años."))
@@ -416,15 +403,15 @@ server <- function(input, output, session) {
     nd <- tibble(log_pib = log10(ing))
     p1 <- predict(m1, nd); p2 <- predict(m2, nd)
     items <- lapply(seq_along(ing), function(i) {
-      tags$li(sprintf("Con US$ %s per cápita, la curva de %d predice %.1f años y la de %d, %.1f: %+.1f años con el mismo ingreso.",
+      tags$li(sprintf("Con un PIB per cápita de US$ %s, la curva de %d predice %.1f años y la de %d, %.1f: una diferencia de %+.1f años con el mismo ingreso.",
                       formatC(ing[i], big.mark = ",", format = "d"), a1, p1[i], a2, p2[i], p2[i] - p1[i]))
     })
-    interp(strong("Lectura. "),
-           "Si solo importara el ingreso, las curvas coincidirían. Que se desplacen hacia arriba indica que, con el mismo dinero, hoy se vive más: ",
-           "difusión de vacunas, antibióticos, saneamiento y conocimiento sanitario (hipótesis a contrastar, no demostradas por estos datos).",
+    interp(strong("Interpretación. "),
+           "Si el ingreso fuese el único determinante, las curvas coincidirían. Que se desplacen hacia arriba indica que, con el mismo poder adquisitivo, hoy se vive más años: ",
+           "difusión de vacunas, antibióticos, saneamiento y conocimiento sanitario (hipótesis plausible, no demostrada por estos datos).",
            tags$ul(items))
   })
-
+  
   # ------------------------------------------------------------------
   # 3 · Descomposición ingreso vs. otros factores
   # ------------------------------------------------------------------
@@ -432,12 +419,12 @@ server <- function(input, output, session) {
     rango_valido()
     descomponer(input$rango[1], input$rango[2]) %>% filter(continente %in% input$continentes)
   })
-
+  
   output$decomp_paises <- renderPlotly({
     d <- decomp()
     n <- min(input$n_dec, nrow(d))
     sel <- if (input$criterio == "mejor") slice_max(d, efecto_otros, n = n, with_ties = FALSE)
-           else slice_min(d, efecto_otros, n = n, with_ties = FALSE)
+    else slice_min(d, efecto_otros, n = n, with_ties = FALSE)
     orden <- sel %>% arrange(efecto_otros) %>% pull(country)
     l <- sel %>%
       select(country, continente, delta_vida, efecto_ingreso, efecto_otros) %>%
@@ -451,12 +438,12 @@ server <- function(input, output, session) {
       geom_hline(yintercept = 0) +
       coord_flip() +
       scale_fill_manual(values = c("Asociado al ingreso" = "#EDAE49", "Otros factores" = "#30638E"), name = NULL) +
-      labs(title = sprintf("Cambio en esperanza de vida %d–%d: ingreso vs. otros factores", input$rango[1], input$rango[2]),
+      labs(title = sprintf("Cambio en esperanza de vida %d–%d:\n contribución del ingreso vs. otros factores", input$rango[1], input$rango[2]),
            x = NULL, y = "Años de esperanza de vida") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.15))
   })
-
+  
   decomp_cont <- reactive({
     d <- decomp()
     pond <- isTRUE(input$pond_dec)
@@ -468,7 +455,7 @@ server <- function(input, output, session) {
                 otros = if (pond) weighted.mean(efecto_otros, pop_ini) else mean(efecto_otros),
                 .groups = "drop")
   })
-
+  
   output$decomp_cont <- renderPlotly({
     l <- decomp_cont() %>%
       pivot_longer(c(ingreso, otros), names_to = "componente", values_to = "anios") %>%
@@ -478,12 +465,12 @@ server <- function(input, output, session) {
       geom_col() +
       geom_hline(yintercept = 0) +
       scale_fill_manual(values = c("Asociado al ingreso" = "#EDAE49", "Otros factores" = "#30638E"), name = NULL) +
-      labs(title = paste0("Resumen por continente (", ifelse(isTRUE(input$pond_dec), "ponderado", "media simple"), ")"),
+      labs(title = paste0("Resumen por continente (", ifelse(isTRUE(input$pond_dec), "ponderado por población", "media simple"), ")"),
            x = NULL, y = "Años de esperanza de vida") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
   })
-
+  
   output$tab_decomp <- renderDT({
     d <- decomp_cont() %>%
       transmute(Continente = continente, Países = n,
@@ -492,22 +479,22 @@ server <- function(input, output, session) {
                 `% vía ingreso` = round(100 * ingreso / total, 0))
     datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 6))
   })
-
+  
   output$txt_decomp <- renderUI({
     d <- decomp()
     validate(need(nrow(d) > 0, "No hay países con los filtros actuales."))
     b <- d$b_base[1]
     tot <- mean(d$delta_vida); ing <- mean(d$efecto_ingreso)
-    interp(strong("Cómo se calcula. "),
-           sprintf("Con la curva de %d, 10 veces más ingreso se asocia con %.1f años más de vida. ", input$rango[1], b),
+    interp(strong("Metodología. "),
+           sprintf("Con la curva de %d, un incremento de diez veces en el ingreso se asocia con %.1f años adicionales de vida. ", input$rango[1], b),
            "Para cada país: efecto ingreso = pendiente × cambio en log10(PIB); otros factores = cambio observado − efecto ingreso. ",
-           strong("Lectura. "),
+           strong("Interpretación. "),
            sprintf("En promedio, los países seleccionados ganaron %.1f años; solo %.1f (%s) se asocian al crecimiento del ingreso. ",
                    tot, ing, percent(ing / tot, accuracy = 1)),
-           "Un valor negativo en 'otros factores' señala países que, aun creciendo, perdieron terreno por razones ajenas al ingreso. ",
-           "Es una descomposición descriptiva: la pendiente transversal no equivale a un efecto causal del ingreso.")
+           "Un valor negativo en 'otros factores' identifica países que, aun creciendo económicamente, perdieron terreno por causas ajenas al ingreso. ",
+           "Se trata de una descomposición descriptiva: la pendiente transversal no equivale a un efecto causal del ingreso.")
   })
-
+  
   # ------------------------------------------------------------------
   # 4 · Trayectorias
   # ------------------------------------------------------------------
@@ -534,7 +521,7 @@ server <- function(input, output, session) {
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
   })
-
+  
   output$tab_tray <- renderDT({
     rango_valido()
     req(length(input$paises) > 0)
@@ -550,13 +537,13 @@ server <- function(input, output, session) {
                 `Cambio de brecha` = round(brecha_preston_f - brecha_preston_i, 1))
     datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 8))
   })
-
+  
   output$txt_tray <- renderUI({
-    interp(strong("Lectura. "),
-           "Un país que se mueve hacia la derecha pero no hacia arriba de la curva solo creció; uno que sube sin moverse a la derecha mejoró su salud sin crecer; ",
-           "uno que cae lo hizo por factores ajenos al ingreso. La tabla resume el cambio de la brecha de Preston: positivo = ganó terreno frente a lo que su ingreso predecía.")
+    interp(strong("Interpretación. "),
+           "Un país que se desplaza hacia la derecha sin ascender respecto de la curva solo creció económicamente; uno que asciende sin moverse a la derecha mejoró su salud sin crecer; ",
+           "uno que desciende lo hizo por factores ajenos al ingreso. La tabla resume el cambio de la brecha de Preston: un valor positivo indica que el país ganó terreno frente a lo que su ingreso predecía.")
   })
-
+  
   # ------------------------------------------------------------------
   # 5 · Retrocesos
   # ------------------------------------------------------------------
@@ -565,18 +552,18 @@ server <- function(input, output, session) {
     caidas_base %>%
       filter(continente %in% input$continentes, anio_ini >= input$rango[1], year <= input$rango[2])
   })
-
+  
   output$txt_caidas <- renderUI({
     d <- caidas()
     validate(need(nrow(d) > 0, "No hay retrocesos con los filtros actuales."))
     peor <- slice_min(d, cambio, n = 1, with_ties = FALSE)
     por_cont <- count(d, continente, sort = TRUE)
-    interp(strong("Lectura. "),
-           sprintf("Se registran %d caídas en %d países. La más severa: %s (%s), %.1f años. El continente con más episodios: %s (%d). ",
+    interp(strong("Interpretación. "),
+           sprintf("Se registran %d caídas en %d países. La más severa: %s (%s), con una disminución de %.1f años. El continente con más episodios: %s (%d). ",
                    nrow(d), n_distinct(d$country), peor$country, peor$periodo, peor$cambio, por_cont$continente[1], por_cont$n[1]),
-           "Las caídas son excepciones en una tendencia de mejora; su agrupamiento en el tiempo sugiere shocks comunes (por ejemplo epidemias o conflictos), que deben verificarse con fuentes históricas.")
+           "Las caídas son excepciones dentro de una tendencia general de mejora; su agrupamiento temporal sugiere shocks comunes (por ejemplo, epidemias o conflictos), que deben verificarse con fuentes históricas.")
   })
-
+  
   output$caidas_top <- renderPlotly({
     d <- caidas()
     validate(need(nrow(d) > 0, "No hay retrocesos con los filtros actuales."))
@@ -589,11 +576,11 @@ server <- function(input, output, session) {
       geom_col() +
       coord_flip() +
       scale_fill_manual(values = paleta_cont, name = NULL) +
-      labs(title = "Mayores caídas de la esperanza de vida entre cortes", x = NULL, y = "Cambio (años)") +
+      labs(title = "Mayores caídas de la esperanza\n de vida entre cortes consecutivos", x = NULL, y = "Cambio (años)") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.15))
   })
-
+  
   output$caidas_tiempo <- renderPlotly({
     d <- caidas()
     validate(need(nrow(d) > 0, "No hay retrocesos con los filtros actuales."))
@@ -602,12 +589,12 @@ server <- function(input, output, session) {
                        text = paste0(periodo, "<br>", continente, ": ", n, " países"))) +
       geom_col() +
       scale_fill_manual(values = paleta_cont, name = NULL) +
-      labs(title = "¿Cuándo ocurren? Países con caída por periodo", x = NULL, y = "Número de países") +
+      labs(title = "Distribución temporal de los retrocesos:\n países con caída por periodo", x = NULL, y = "Número de países") +
       tema_gg +
       theme(axis.text.x = element_text(angle = 60, hjust = 1))
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.3))
   })
-
+  
   output$tab_caidas <- renderDT({
     d <- caidas() %>%
       arrange(cambio) %>%
@@ -616,7 +603,7 @@ server <- function(input, output, session) {
                 Cambio = round(cambio, 1))
     datatable(d, rownames = FALSE, options = list(pageLength = 8, dom = "ftip"))
   })
-
+  
   # ------------------------------------------------------------------
   # 6 · Convergencia y ponderación
   # ------------------------------------------------------------------
@@ -624,7 +611,7 @@ server <- function(input, output, session) {
     rango_valido()
     resumen_ponderado(datos_rango())
   })
-
+  
   output$conv_media <- renderPlotly({
     l <- resumen_serie() %>%
       select(year, media_simple, media_pond) %>%
@@ -634,11 +621,11 @@ server <- function(input, output, session) {
                        text = paste0(year, "<br>", tipo, ": ", round(v, 1), " años"))) +
       geom_line(linewidth = 1) + geom_point() +
       scale_colour_manual(values = col_tipo, name = NULL) +
-      labs(title = "Esperanza de vida media", x = NULL, y = "Años") +
+      labs(title = "Evolución de la esperanza de vida media", x = NULL, y = "Años") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
   })
-
+  
   output$conv_sd <- renderPlotly({
     l <- resumen_serie() %>%
       select(year, sd_simple, sd_pond) %>%
@@ -648,11 +635,11 @@ server <- function(input, output, session) {
                        text = paste0(year, "<br>", tipo, ": ", round(v, 1), " años"))) +
       geom_line(linewidth = 1) + geom_point() +
       scale_colour_manual(values = col_tipo, name = NULL) +
-      labs(title = "Dispersión (desviación estándar): ¿convergencia?", x = NULL, y = "Años") +
+      labs(title = "Dispersión entre países (desviación estándar):\n ¿convergencia?", x = NULL, y = "Años") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
   })
-
+  
   pond_cont_datos <- reactive({
     datos_corte() %>%
       group_by(continente) %>%
@@ -660,7 +647,7 @@ server <- function(input, output, session) {
                 n = n(), poblacion = sum(pop), .groups = "drop") %>%
       mutate(dif = pond - simple)
   })
-
+  
   output$pond_cont <- renderPlotly({
     l <- pond_cont_datos() %>%
       select(continente, simple, pond) %>%
@@ -670,24 +657,24 @@ server <- function(input, output, session) {
                        text = paste0(continente, "<br>", tipo, ": ", round(v, 1), " años"))) +
       geom_col(position = "dodge") +
       scale_fill_manual(values = col_tipo, name = NULL) +
-      labs(title = paste0("¿Qué cambia al ponderar por población? (", input$corte, ")"),
+      labs(title = paste0("Efecto de la ponderación por población (", input$corte, ")"),
            x = NULL, y = "Esperanza de vida media (años)") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
   })
-
+  
   output$txt_pond <- renderUI({
     d <- pond_cont_datos()
     glob <- resumen_ponderado(datos_corte())
     mayor <- slice_max(d, abs(dif), n = 1, with_ties = FALSE)
-    interp(strong("Respuesta a la pregunta clave. "),
-           sprintf("En %d la media simple de la muestra es %.1f años y la ponderada, %.1f (diferencia: %+.1f). ",
+    interp(strong("Interpretación de la ponderación. "),
+           sprintf("En %d la media simple de la muestra es %.1f años y la ponderada por población, %.1f (diferencia: %+.1f). ",
                    input$corte, glob$media_simple, glob$media_pond, glob$media_pond - glob$media_simple),
-           sprintf("Donde más cambia es %s (%+.1f años), porque unos pocos países muy poblados concentran buena parte de sus habitantes. ",
+           sprintf("La mayor diferencia se observa en %s (%+.1f años), porque unos pocos países muy poblados concentran una fracción importante de sus habitantes. ",
                    mayor$continente, mayor$dif),
-           "La media simple responde '¿cómo le va al país típico?'; la ponderada, '¿cómo le va a la persona típica?'. Son preguntas distintas y ambas deben declararse.")
+           "La media simple responde '¿cómo le va al país típico?'; la ponderada, '¿cómo le va a la persona típica?'. Son preguntas distintas y ambas deben declararse explícitamente.")
   })
-
+  
   # ------------------------------------------------------------------
   # 7 · Mapa
   # ------------------------------------------------------------------
@@ -724,11 +711,11 @@ server <- function(input, output, session) {
   
   
   output$txt_mapa <- renderUI({
-    interp(strong("Lectura. "),
-           "Con la brecha de Preston el mapa deja de mostrar 'países ricos y pobres' y muestra países que rinden por encima (azul) o por debajo (rojo) de lo que su ingreso predice. ",
-           "Los países sin código ISO en la base no aparecen en el mapa.")
+    interp(strong("Interpretación. "),
+           "Al mapear la brecha de Preston, el mapa deja de mostrar simplemente 'países ricos y pobres' y revela países que rinden por encima (azul) o por debajo (rojo) de lo que su ingreso predice. ",
+           "Los países sin código ISO en la base de datos no aparecen representados en el mapa.")
   })
-
+  
   # ------------------------------------------------------------------
   # 8 · Modelamiento
   # ------------------------------------------------------------------
@@ -736,20 +723,20 @@ server <- function(input, output, session) {
   datos_modelo <- reactive({
     if (es_panel()) { rango_valido(); datos_rango() } else datos_corte()
   })
-
+  
   ajuste <- reactive({
     d <- droplevels(datos_modelo())
-    validate(need(nrow(d) >= 15, "Hay muy pocas observaciones para ajustar el modelo; amplía continentes o años."))
+    validate(need(nrow(d) >= 15, "Hay muy pocas observaciones para ajustar el modelo; amplía la selección de continentes o de años."))
     t <- terminos_modelo(input$terminos, d, es_panel())
     validate(need(length(t) > 0, "Selecciona al menos un término para el modelo."))
     list(m = ajustar_modelo(d, t), d = d, t = t, robusto = es_panel() && isTRUE(input$robusto))
   })
-
+  
   coefs <- reactive({
     a <- ajuste()
     tabla_coef(a$m, a$d, a$robusto)
   })
-
+  
   output$txt_modelo <- renderUI({
     a <- ajuste()
     mt <- metricas_modelo(a$m)
@@ -759,7 +746,7 @@ server <- function(input, output, session) {
     if ("log_pib" %in% a$t && !("log_pib:continente" %in% a$t)) {
       f <- tc[tc$termino == "log_pib", ]
       k <- log10(2)
-      msg <- sprintf("Duplicar el PIB per cápita se asocia con %+.1f años de esperanza de vida (IC 95 %%: %+.1f a %+.1f), manteniendo constantes los demás términos. ",
+      msg <- sprintf("Duplicar el PIB per cápita se asocia con %+.1f años de esperanza de vida (IC 95 %%: %+.1f a %+.1f), manteniendo constantes los demás términos del modelo. ",
                      f$estimate * k, f$low * k, f$high * k)
     }
     interp(strong("Modelo estimado: "), sprintf("esperanza de vida ~ %s. ", usados),
@@ -767,10 +754,10 @@ server <- function(input, output, session) {
                    ifelse(es_panel(), "panel", paste("corte", input$corte)), mt$n, mt$R2_aj, mt$RMSE),
            msg,
            ifelse(a$robusto, "Errores estándar agrupados por país. ", ""),
-           "Los términos que no aplican a los datos elegidos (por ejemplo, tendencia en un corte) se omiten automáticamente. ",
-           "Describe una asociación dentro del rango observado; no se interpreta como efecto causal.")
+           "Los términos que no aplican a los datos seleccionados (por ejemplo, tendencia temporal en un corte transversal) se omiten automáticamente. ",
+           "El modelo describe una asociación dentro del rango observado y no debe interpretarse como un efecto causal.")
   })
-
+  
   output$coef_plot <- renderPlotly({
     d <- coefs() %>%
       filter(termino != "(Intercept)") %>%
@@ -787,14 +774,14 @@ server <- function(input, output, session) {
       tema_gg
     ggplotly(p, tooltip = "text")
   })
-
+  
   output$tab_metricas <- renderTable({
     m <- metricas_modelo(ajuste()$m)
     data.frame(Indicador = c("Observaciones", "R²", "R² ajustado", "RMSE (años)", "AIC"),
                Valor = c(format(m$n), sprintf("%.3f", m$R2), sprintf("%.3f", m$R2_aj),
                          sprintf("%.2f", m$RMSE), sprintf("%.1f", m$AIC)))
   })
-
+  
   output$tab_efecto <- renderTable({
     a <- ajuste()
     req("log_pib" %in% a$t)
@@ -802,7 +789,7 @@ server <- function(input, output, session) {
     e[[2]] <- sprintf("%+.2f", e[[2]])
     e
   })
-
+  
   output$tab_coef <- renderDT({
     d <- coefs() %>%
       transmute(Término = nombre_termino(termino), Estimación = round(estimate, 3),
@@ -810,7 +797,7 @@ server <- function(input, output, session) {
                 `IC 95 % sup.` = round(high, 3), `Valor p` = signif(p, 3))
     datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 15))
   })
-
+  
   output$diag_res <- renderPlotly({
     a <- ajuste()
     d <- a$d
@@ -823,11 +810,11 @@ server <- function(input, output, session) {
       geom_smooth(data = d, mapping = aes(x = ajustado, y = residuo), method = "loess", formula = y ~ x,
                   se = FALSE, inherit.aes = FALSE, colour = "grey25", linewidth = 0.7) +
       scale_colour_manual(values = paleta_cont, name = NULL) +
-      labs(title = "Residuos vs. valores ajustados", x = "Esperanza de vida ajustada", y = "Residuo (años)") +
+      labs(title = "Residuos frente a valores ajustados", x = "Esperanza de vida ajustada", y = "Residuo (años)") +
       tema_gg
     ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.25))
   })
-
+  
   output$diag_qq <- renderPlotly({
     a <- ajuste()
     res <- residuals(a$m)
@@ -846,14 +833,14 @@ server <- function(input, output, session) {
                                             "<br>Residuo: ", round(y, 2), " años"))) +
       geom_abline(slope = pendiente, intercept = intercepto, colour = "grey25") +
       geom_point(colour = "#30638E", alpha = 0.6) +
-      labs(title = "Normalidad de los residuos (Q-Q)",
+      labs(title = "Evaluación de normalidad de los residuos (Q-Q)",
            x = "Cuantiles teóricos",
            y = "Cuantiles de los residuos") +
       tema_gg
     
     ggplotly(p, tooltip = "text")
   })
-
+  
   output$tab_comp <- renderDT({
     a <- ajuste()
     d <- comparar_modelos(a$d, es_panel()) %>%
@@ -861,23 +848,23 @@ server <- function(input, output, session) {
                 `RMSE (años)` = round(RMSE, 2), AIC = round(AIC, 1))
     datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 6))
   })
-
+  
   output$sim <- renderUI({
     req(is.numeric(input$sim_ingreso), !is.na(input$sim_ingreso), input$sim_ingreso > 0)
     nd <- tibble(log_pib = log10(input$sim_ingreso),
                  continente = factor(input$sim_cont, levels = levels(datos_base$continente)),
                  anio_c = input$sim_anio - 1952)
     p <- predict(modelo_ref, nd, interval = "prediction")
-    interp(sprintf("Con un PIB per cápita de US$ %s en %s (%d), el modelo de referencia (ingreso + continente + tendencia; n = %d) estima %.1f años de esperanza de vida; intervalo de predicción al 95 %%: %.1f a %.1f. Es una estimación dentro del rango 1952–2007, no una proyección causal.",
+    interp(sprintf("Con un PIB per cápita de US$ %s en %s (%d), el modelo de referencia (ingreso + continente + tendencia; n = %d) estima %.1f años de esperanza de vida; intervalo de predicción al 95 %%: %.1f a %.1f. Es una estimación dentro del rango observado 1952–2007, no una proyección causal.",
                    formatC(round(input$sim_ingreso), big.mark = ",", format = "d"), input$sim_cont, input$sim_anio,
                    nobs(modelo_ref), p[1, "fit"], p[1, "lwr"], p[1, "upr"]))
   })
-
+  
   # ------------------------------------------------------------------
   # Datos y método
   # ------------------------------------------------------------------
   output$tab_dicc <- renderDT(datatable(diccionario, rownames = FALSE, options = list(dom = "t", pageLength = 15)))
-
+  
   datos_tabla <- reactive({
     datos_rango() %>%
       transmute(País = country, Continente = continente, Año = year,
@@ -894,3 +881,4 @@ server <- function(input, output, session) {
 }
 
 shinyApp(ui = ui, server = server)
+

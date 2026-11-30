@@ -1,0 +1,386 @@
+---
+title: "¿Cuánto explica el ingreso la longevidad? Dashboard de desarrollo humano (Gapminder, 1952–2007)"
+author: "Integrantes que participaron activamente: Farfan Percy Santiago, Huarhua León Doris Evelyn, Jayo Gonzales Manuel, Silva Chavez Bryan Alex — Líder, Valdez Valdez Luis Alberto"
+date: "`r format(Sys.Date(), '%d de %B de %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: false
+    theme: flatly
+    df_print: paged
+lang: es-ES
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.align = "center", fig.width = 9, fig.height = 5)
+source("funciones.R", encoding = "UTF-8")
+library(plotly)
+library(knitr)
+tema_gg <- theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"), legend.position = "bottom")
+```
+
+# 1. Carátula
+
+**Proyecto:** Dashboard interactivo "¿Cuánto vale el ingreso para vivir más?"  
+**Curso:** Herramientas Informáticas I · **Docente:** Joel Turco Quinto  
+**Integrantes (participación activa):** Farfan Percy Santiago, Huarhua León Doris Evelyn, Jayo Gonzales Manuel, Silva Chavez Bryan Alex — Líder, Valdez Valdez Luis Alberto  
+**Líder del equipo (envía el enlace de RPubs):** Silva Chavez Bryan Alex 
+**Fecha:** `r format(Sys.Date(), "%d/%m/%Y")`
+
+# 2. Objetivo del dashboard
+
+**Objetivo general.** Permitir que cualquier persona explore, con datos de 142 países entre 1952 y 2007, cuánto de la longevidad se asocia al ingreso, cuánto a otros factores y cómo cambian esas conclusiones según la unidad de análisis (países o personas).
+
+**Preguntas que el dashboard responde**
+
+1. ¿Cuánta gente vive realmente en países con cada nivel de esperanza de vida y cómo cambió esa distribución?
+2. ¿Qué parte de la longevidad se asocia al ingreso (curva de Preston) y qué países viven más o menos de lo que su ingreso predice?
+3. Del avance entre dos fechas, ¿cuánto se asocia al crecimiento del ingreso y cuánto a otros factores?
+4. ¿Cómo se movieron países concretos: a lo largo de la curva o desplazándola?
+5. ¿Cuándo y dónde se produjeron retrocesos de la esperanza de vida?
+6. ¿Se reducen las brechas entre países y cambia la respuesta al ponderar por población?
+7. ¿Qué asociaciones resisten al controlar por continente, tiempo y tamaño poblacional, y con qué límites?
+
+**Enlaces de los tres productos**
+
+| Producto | Enlace |
+|---|---|
+| Código del proyecto (GitHub) | [https://github.com/**usuario**/**repositorio**](https://github.com/usuario/repositorio) |
+| Dashboard publicado (shinyapps.io) | [https://**usuario**.shinyapps.io/**aplicacion**/](https://usuario.shinyapps.io/aplicacion/) |
+| Presentación y demostración (videoclase) | [Enlace del video] |
+
+> *Reemplazar los textos en negrita por los enlaces reales antes de publicar en RPubs.*
+
+# 3. Características de la base de datos
+
+La base `gapminder` (Bryan, s. f.) contiene indicadores de desarrollo humano por país y año. La unidad de observación es el **país-año**.
+
+```{r dicc}
+kable(diccionario, caption = "Diccionario de variables (originales y derivadas)")
+```
+
+```{r muestra}
+resumen_muestra <- datos_base %>%
+  summarise(paises = n_distinct(country), periodos = n_distinct(year),
+            observaciones = n(), desde = min(year), hasta = max(year))
+kable(resumen_muestra, caption = "Cobertura de la muestra")
+datos_base %>%
+  filter(year == 2007) %>%
+  group_by(continente) %>%
+  summarise(Países = n(), `Población (millones)` = round(sum(pop) / 1e6),
+            `Esperanza simple` = round(mean(lifeExp), 1),
+            `Esperanza ponderada` = round(weighted.mean(lifeExp, pop), 1)) %>%
+  kable(caption = "Muestra de 2007 por continente: numerador y denominador explícitos")
+```
+
+**Decisiones metodológicas documentadas**
+
+- *Periodo y filtros.* Hay un corte cada cinco años. El **año de corte** se usa en gráficos de una sola fecha (donut, curva de Preston, mapa, modelo transversal) y el **rango de años** en series, descomposición, trayectorias y retrocesos. Se separan porque responden a preguntas distintas: una fotografía compara países en un momento; una serie compara un mismo país consigo mismo.
+- *Denominadores.* Los indicadores "por país" usan como denominador el número de países; los "por persona", la población total de la muestra. El dashboard muestra siempre ambos en la barra lateral.
+- *Transformación logarítmica.* El efecto del ingreso sobre la longevidad es cóncavo; con `log10(gdpPercap)` la relación se aproxima a una recta y los coeficientes se leen como "años por cada multiplicación del ingreso".
+- *Brecha de Preston.* Para cada año se ajusta `lifeExp ~ log10(gdpPercap)` con los 142 países y se calcula `observada - esperada`. Es un indicador relativo: depende de la curva de ese año.
+- *Límites de los datos.* Los valores históricos son reconstrucciones; no hay variables de salud pública, educación ni desigualdad interna; 142 países no son el universo de países.
+
+# 4. Descripción del dashboard
+
+## 4.1 Estructura y capturas
+
+El dashboard (`app.R`) tiene nueve pestañas. Cada una responde una pregunta y cada gráfico se eligió por la forma de dato que muestra:
+
+| Pestaña | Gráfico | Por qué ese gráfico |
+|---|---|---|
+| 1 · Población | Donut + áreas apiladas | Composición (partes de un todo) en una fecha y su evolución |
+| 2 · Curva de Preston | Dispersión con tamaño = población, barras divergentes, curvas por año | Relación entre dos variables continuas; desvíos respecto a una referencia; desplazamiento temporal |
+| 3 · Ingreso vs. otros factores | Barras apiladas y tabla resumen | Descomposición aditiva de un cambio |
+| 4 · Trayectorias | Líneas en el plano ingreso-longevidad | Movimiento conjunto de dos variables en el tiempo |
+| 5 · Retrocesos | Barras y barras apiladas por periodo | Ranking de eventos extremos y su agrupamiento temporal |
+| 6 · Convergencia y ponderación | Líneas y barras agrupadas | Comparación de dos definiciones del mismo indicador |
+| 7 · Mapa | Coroplético | Distribución espacial de la brecha |
+| 8 · Modelamiento | Regresión lineal múltiple, coeficientes, diagnóstico y simulador | Asociación controlada y sus límites |
+| Datos y método | Tabla y descarga CSV | Trazabilidad |
+
+```{r capturas, echo=FALSE, results='asis'}
+# Guardar las capturas en la carpeta img/ con estos nombres para que se incluyan solas
+caps <- c("img/01_poblacion.png", "img/02_preston.png", "img/03_descomposicion.png",
+          "img/07_mapa.png", "img/08_modelo.png")
+for (f in caps) {
+  if (file.exists(f)) cat(sprintf("![%s](%s)\n\n", basename(f), f))
+}
+if (!any(file.exists(caps))) cat("*Insertar aquí las capturas de pantalla del dashboard (carpeta `img/`).* \n")
+```
+
+**Video demostrativo:** [Enlace del video].
+
+## 4.2 Detalles técnicos
+
+- **Paquetes:** `shiny`, `bslib`, `plotly`, `ggplot2`, `dplyr`, `tidyr`, `DT`, `gapminder`, `scales`, `sandwich`.
+- **Arquitectura:** `R/funciones.R` prepara los datos y define las funciones analíticas; `app.R` contiene la interfaz y el servidor; este informe reutiliza las mismas funciones.
+- **Reactividad.** Cuatro expresiones reactivas (`datos_cont`, `datos_corte`, `datos_rango`, `ajuste`) concentran el filtrado y el modelo. Al mover el año de corte solo se recalculan las salidas que dependen de `datos_corte()`; las series no se recalculan. Es el mecanismo descrito por Posit (s. f.-a).
+- **Validación.** Cuando el filtro deja la muestra vacía o el rango no tiene dos años, `validate()` muestra un mensaje en lugar de un error (Posit, s. f.-b).
+
+## 4.3 Resultados principales reproducibles
+
+### a) Dónde vive la gente
+
+```{r donut}
+tramos <- datos_base %>%
+  filter(year %in% c(1952, 2007)) %>%
+  group_by(year, tramo_vida) %>%
+  summarise(pob = sum(pop), .groups = "drop") %>%
+  group_by(year) %>%
+  mutate(pct = pob / sum(pob))
+
+ggplot(tramos, aes(factor(year), pct, fill = tramo_vida)) +
+  geom_col(width = 0.6) +
+  geom_text(aes(label = percent(pct, accuracy = 1)), position = position_stack(vjust = 0.5), colour = "white", size = 4) +
+  scale_fill_manual(values = colores_tramo, name = NULL) +
+  scale_y_continuous(labels = percent) +
+  labs(title = "Población mundial por tramo de esperanza de vida", x = NULL, y = NULL) +
+  tema_gg
+
+p60_52 <- sum(tramos$pob[tramos$year == 1952 & tramos$tramo_vida %in% etiquetas_tramo[1:2]]) /
+  sum(tramos$pob[tramos$year == 1952])
+p60_07 <- sum(tramos$pob[tramos$year == 2007 & tramos$tramo_vida %in% etiquetas_tramo[1:2]]) /
+  sum(tramos$pob[tramos$year == 2007])
+```
+
+En 1952, el **`r percent(p60_52, accuracy = 1)`** de la población de la muestra vivía en países con esperanza de vida menor a 60 años; en 2007, el **`r percent(p60_07, accuracy = 1)`**. Contar personas y no países cambia el relato: la mejora global está dominada por países muy poblados.
+
+### b) Curva de Preston y su desplazamiento
+
+```{r preston}
+d <- datos_base %>% filter(year %in% c(1952, 1977, 2007)) %>% mutate(anio = factor(year))
+ggplot(d, aes(gdpPercap, lifeExp, colour = anio)) +
+  geom_point(alpha = 0.25, size = 1) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 1.2) +
+  scale_x_log10(labels = dollar) +
+  scale_colour_viridis_d(end = 0.85, name = "Año") +
+  labs(title = "La curva ingreso–longevidad se desplaza hacia arriba",
+       x = "PIB per cápita (escala log)", y = "Esperanza de vida (años)") +
+  tema_gg
+
+m52 <- lm(lifeExp ~ log_pib, data = filter(datos_base, year == 1952))
+m07 <- lm(lifeExp ~ log_pib, data = filter(datos_base, year == 2007))
+dif_5000 <- predict(m07, tibble(log_pib = log10(5000))) - predict(m52, tibble(log_pib = log10(5000)))
+```
+
+Con el **mismo ingreso** (US$ 5 000), la curva de 2007 predice **`r sprintf("%+.1f", dif_5000)` años** más que la de 1952. Si solo importara el ingreso, las curvas coincidirían; el desplazamiento sugiere que otros factores (hipótesis: difusión de conocimiento y tecnología sanitaria) elevaron la longevidad a igual ingreso. Duplicar el ingreso se asocia con `r sprintf("%+.1f", coef(m52)[["log_pib"]] * log10(2))` años en 1952 y `r sprintf("%+.1f", coef(m07)[["log_pib"]] * log10(2))` en 2007.
+
+```{r brechas}
+b07 <- datos_base %>% filter(year == 2007)
+extremos <- bind_rows(slice_max(b07, brecha_preston, n = 8, with_ties = FALSE),
+                      slice_min(b07, brecha_preston, n = 8, with_ties = FALSE)) %>%
+  mutate(country = reorder(country, brecha_preston), sobre = brecha_preston > 0)
+ggplot(extremos, aes(country, brecha_preston, fill = sobre)) +
+  geom_col(show.legend = FALSE) + coord_flip() +
+  scale_fill_manual(values = c("TRUE" = "#2166AC", "FALSE" = "#B2182B")) +
+  labs(title = "2007: países que viven más (azul) o menos (rojo) de lo que su ingreso predice",
+       x = NULL, y = "Brecha de Preston (años)") +
+  tema_gg
+```
+
+### c) ¿Ingreso u otros factores? (1952–2007)
+
+```{r decomp}
+dc <- descomponer(1952, 2007)
+resumen_dc <- dc %>%
+  group_by(continente) %>%
+  summarise(Países = n(), `Cambio total` = round(mean(delta_vida), 1),
+            `Vía ingreso` = round(mean(efecto_ingreso), 1),
+            `Otros factores` = round(mean(efecto_otros), 1),
+            `% vía ingreso` = round(100 * mean(efecto_ingreso) / mean(delta_vida)))
+kable(resumen_dc, caption = "Descomposición del cambio 1952–2007 (media simple por continente)")
+
+l <- resumen_dc %>%
+  select(continente, `Vía ingreso`, `Otros factores`) %>%
+  pivot_longer(-continente, names_to = "componente", values_to = "anios")
+ggplot(l, aes(continente, anios, fill = componente)) +
+  geom_col() + geom_hline(yintercept = 0) +
+  scale_fill_manual(values = c("Vía ingreso" = "#EDAE49", "Otros factores" = "#30638E"), name = NULL) +
+  labs(title = "De dónde vino el avance de la esperanza de vida", x = NULL, y = "Años") +
+  tema_gg
+
+ing_tot <- mean(dc$efecto_ingreso); tot <- mean(dc$delta_vida)
+peor_otros <- dc %>% slice_min(efecto_otros, n = 3, with_ties = FALSE)
+```
+
+En promedio los países ganaron **`r round(tot, 1)` años**, de los cuales solo **`r round(ing_tot, 1)`** (`r percent(ing_tot / tot, accuracy = 1)`) se asocian al crecimiento del ingreso, usando la pendiente transversal de 1952 (`r round(dc$b_base[1], 1)` años por cada diez veces más ingreso). Los países con mayor rezago respecto a lo que su ingreso permitía fueron **`r paste(peor_otros$country, collapse = ", ")`**. La descomposición es descriptiva: la pendiente transversal no es un efecto causal.
+
+### d) Retrocesos
+
+```{r caidas}
+top_caidas <- caidas_base %>% slice_min(cambio, n = 12, with_ties = FALSE) %>%
+  mutate(etiqueta = reorder(paste0(country, " (", periodo, ")"), -cambio))
+ggplot(top_caidas, aes(etiqueta, cambio, fill = continente)) +
+  geom_col() + coord_flip() +
+  scale_fill_manual(values = paleta_cont, name = NULL) +
+  labs(title = "Mayores caídas de la esperanza de vida entre cortes", x = NULL, y = "Años") +
+  tema_gg
+
+por_periodo <- caidas_base %>% count(periodo, continente)
+ggplot(por_periodo, aes(periodo, n, fill = continente)) +
+  geom_col() +
+  scale_fill_manual(values = paleta_cont, name = NULL) +
+  labs(title = "Países con caída por periodo", x = NULL, y = "Países") +
+  tema_gg + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+Se registran **`r nrow(caidas_base)`** caídas en **`r n_distinct(caidas_base$country)`** países. La mayor fue la de **`r top_caidas$country[1]`** (`r top_caidas$periodo[1]`, `r round(top_caidas$cambio[1], 1)` años). Las caídas se agrupan en periodos concretos y en pocos continentes, lo que apunta a shocks colectivos que deben contrastarse con fuentes históricas y epidemiológicas antes de atribuirles una causa.
+
+### e) Convergencia y ponderación por población
+
+```{r conv}
+rs <- resumen_ponderado(datos_base)
+l <- rs %>% select(year, sd_simple, sd_pond) %>%
+  pivot_longer(-year, names_to = "tipo", values_to = "v") %>%
+  mutate(tipo = ifelse(tipo == "sd_simple", lab_simple, lab_pond))
+ggplot(l, aes(year, v, colour = tipo)) +
+  geom_line(linewidth = 1) + geom_point() +
+  scale_colour_manual(values = col_tipo, name = NULL) +
+  labs(title = "Dispersión de la esperanza de vida: ¿convergencia?", x = NULL, y = "Desviación estándar (años)") +
+  tema_gg
+
+d07 <- rs %>% filter(year == 2007); d52 <- rs %>% filter(year == 1952)
+```
+
+La media simple de 2007 es `r round(d07$media_simple, 1)` años y la ponderada, `r round(d07$media_pond, 1)`. La dispersión entre países pasó de `r round(d52$sd_simple, 1)` (1952) a `r round(d07$sd_simple, 1)` años (2007) con ponderación simple, y de `r round(d52$sd_pond, 1)` a `r round(d07$sd_pond, 1)` ponderando por población. **Responder "¿qué cambiaría si ponderara?" es indispensable**: la media simple describe al país típico; la ponderada, a la persona típica.
+
+### f) Modelamiento
+
+```{r modelos}
+comp_corte <- comparar_modelos(filter(datos_base, year == 2007), panel = FALSE)
+comp_panel <- comparar_modelos(datos_base, panel = TRUE)
+kable(mutate(comp_corte, across(c(R2, R2_aj), ~ round(.x, 3)), RMSE = round(RMSE, 2), AIC = round(AIC, 1)),
+      caption = "Modelos anidados, corte 2007")
+kable(mutate(comp_panel, across(c(R2, R2_aj), ~ round(.x, 3)), RMSE = round(RMSE, 2), AIC = round(AIC, 1)),
+      caption = "Modelos anidados, panel 1952–2007")
+```
+
+```{r modelo-final}
+d_pan <- droplevels(datos_base)
+m3 <- ajustar_modelo(d_pan, c("log_pib", "continente", "anio_c"))
+tc <- tabla_coef(m3, d_pan, robusto = TRUE) %>%
+  mutate(Término = nombre_termino(termino)) %>%
+  transmute(Término, Estimación = round(estimate, 3), `Error estándar (agrupado)` = round(se, 3),
+            `IC 95 % inf.` = round(low, 3), `IC 95 % sup.` = round(high, 3), `Valor p` = signif(p, 3))
+kable(tc, caption = "M3 en panel con errores estándar agrupados por país")
+
+fila <- tabla_coef(m3, d_pan, robusto = TRUE) %>% filter(termino == "log_pib")
+```
+
+En el modelo M3 (ingreso + continente + tendencia), **duplicar el PIB per cápita se asocia con `r sprintf("%+.1f", fila$estimate * log10(2))` años de esperanza de vida** (IC 95 %: `r sprintf("%+.1f", fila$low * log10(2))` a `r sprintf("%+.1f", fila$high * log10(2))`), controlando por continente y por el paso del tiempo. El R² ajustado es `r round(summary(m3)$adj.r.squared, 3)`.
+
+```{r diagnostico, fig.height=4}
+dd <- d_pan %>% mutate(ajustado = fitted(m3), residuo = residuals(m3))
+ggplot(dd, aes(ajustado, residuo, colour = continente)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_point(alpha = 0.5) +
+  scale_colour_manual(values = paleta_cont, name = NULL) +
+  labs(title = "Residuos vs. ajustados (M3, panel)", x = "Ajustado", y = "Residuo") +
+  tema_gg
+```
+
+**Límites del modelo.** (i) Es una asociación observacional, no un efecto causal; (ii) hay causalidad inversa plausible (poblaciones más sanas son más productivas); (iii) en panel los países se repiten, por lo que se usan errores estándar agrupados (Zeileis et al., 2020); (iv) no se incluyen educación, instituciones ni desigualdad interna; (v) los residuos muestran estructura por continente, señal de heterogeneidad que el modelo solo recoge parcialmente.
+
+### g) Mapa
+
+```{r mapa}
+m07d <- datos_base %>% filter(year == 2007, !is.na(iso_alpha))
+plot_ly(m07d, type = "choropleth", locations = ~iso_alpha, z = ~brecha_preston,
+        text = ~paste0(country, ": ", sprintf("%+.1f", brecha_preston), " años"), hoverinfo = "text",
+        colorscale = "RdBu", reversescale = TRUE,
+        zmin = -max(abs(m07d$brecha_preston)), zmax = max(abs(m07d$brecha_preston)),
+        colorbar = list(title = "Años")) %>%
+  layout(title = "Brecha de Preston, 2007 (azul: vive más de lo que su ingreso predice)",
+         geo = list(showframe = FALSE, projection = list(type = "natural earth")))
+```
+
+# 5. Conclusiones
+
+**Hallazgos sustentados en evidencia**
+
+1. **El ingreso se asocia con la longevidad, pero la relación es cóncava y cambiante.** Duplicar el ingreso se asocia con `r sprintf("%+.1f", coef(m07)[["log_pib"]] * log10(2))` años en 2007 (modelo transversal). Evidencia: curva de Preston y modelos M1–M5.
+2. **La curva se desplazó hacia arriba.** Con US$ 5 000, la curva de 2007 predice `r sprintf("%+.1f", dif_5000)` años más que la de 1952. Evidencia: comparación de curvas por año.
+3. **La mayor parte del avance no se asocia al crecimiento del ingreso.** Solo el `r percent(ing_tot / tot, accuracy = 1)` del cambio promedio 1952–2007 se asocia al ingreso. Evidencia: descomposición.
+4. **Contar personas o países cambia la respuesta.** La media simple (`r round(d07$media_simple, 1)`) y la ponderada (`r round(d07$media_pond, 1)`) difieren en 2007. Evidencia: pestaña de ponderación.
+5. **Los retrocesos son raros, pero severos y agrupados.** `r nrow(caidas_base)` caídas en `r n_distinct(caidas_base$country)` países; la mayor, `r top_caidas$country[1]` (`r top_caidas$periodo[1]`). Evidencia: pestaña de retrocesos.
+
+**Bondades del proyecto.** Cada gráfico responde una pregunta; los filtros distinguen foto y serie; todos los indicadores declaran denominador; el informe y el dashboard comparten el mismo código (`R/funciones.R`), por lo que cada cifra se puede reproducir; los modelos incluyen diagnóstico y errores estándar agrupados.
+
+**Limitaciones.** Datos quinquenales y hasta 2007; 142 países; reconstrucciones históricas; modelos observacionales; la descomposición depende de la fecha base elegida; el dashboard no incorpora variables de salud pública o educación que permitirían nombrar los "otros factores".
+
+**Recomendaciones y mejoras futuras**
+
+- Para quien use el dashboard: comparar siempre la media simple con la ponderada antes de concluir sobre "el mundo", y leer la brecha de Preston como punto de partida para preguntas, no como diagnóstico.
+- Para decisores: los países que superan a su ingreso (azul en el mapa) son candidatos a estudios de caso sobre políticas sanitarias eficientes.
+- Mejora técnica pendiente: añadir efectos fijos por país y por año, e incorporar fuentes complementarias (educación, gasto en salud) para dar contenido a los "otros factores".
+- Mejora de producto: permitir guardar el estado de los filtros y compartirlo mediante una dirección web.
+
+# 6. Referencias bibliográficas
+
+> *Verificar año, volumen y enlaces antes de la entrega final y mantener la sangría francesa en el formato de salida.*
+
+Bryan, J. (s. f.). *Gapminder data*. https://jennybc.github.io/gapminder/reference/gapminder.html
+
+Chang, W., Cheng, J., Allaire, J., Sievert, C., Schloerke, B., Xie, Y., Allen, J., McPherson, J., Dipert, A., y Borges, B. (s. f.). *shiny: Web application framework for R* [Paquete de R]. CRAN. https://CRAN.R-project.org/package=shiny
+
+Cheng, J., y Wickham, H. (2026, 21 de julio). *Migrating to Connect Cloud: Posit's unified publishing solution*. https://posit.co/blog/migrating-connect-cloud-posits-unified-publishing-solution
+
+Deaton, A. (2013). *The great escape: Health, wealth, and the origins of inequality*. Princeton University Press.
+
+Posit. (s. f.-a). *Use reactive expressions*. https://shiny.posit.co/r/getstarted/shiny-basics/lesson6/
+
+Posit. (s. f.-b). *Validate input values and other conditions*. https://shiny.posit.co/r/reference/shiny/latest/validate.html
+
+Posit. (s. f.-c). *Getting started with shinyapps.io*. https://docs.posit.co/shinyapps.io/guide/getting_started/
+
+Posit. (s. f.-d). *Upload a file to RPubs*. https://rstudio.github.io/rsconnect/reference/rpubsUpload.html
+
+Preston, S. H. (1975). The changing relation between mortality and level of economic development. *Population Studies, 29*(2), 231–248. https://doi.org/10.1080/00324728.1975.10410201
+
+R Core Team. (s. f.). *R: A language and environment for statistical computing*. R Foundation for Statistical Computing. https://www.R-project.org/
+
+Sievert, C. (2020). *Interactive web-based data visualization with R, plotly, and shiny*. CRC Press.
+
+Wickham, H., Averick, M., Bryan, J., Chang, W., McGowan, L. D., François, R., Grolemund, G., Hayes, A., Henry, L., Hester, J., Kuhn, M., Pedersen, T. L., Miller, E., Bache, S. M., Müller, K., Ooms, J., Robinson, D., Seidel, D. P., Spinu, V., … Yutani, H. (2019). Welcome to the tidyverse. *Journal of Open Source Software, 4*(43), 1686. https://doi.org/10.21105/joss.01686
+
+Zeileis, A., Köll, S., y Graham, N. (2020). Various versatile variances: An object-oriented implementation of clustered covariances in R. *Journal of Statistical Software, 95*(1), 1–36. https://doi.org/10.18637/jss.v095.i01
+
+# 7. Anexos
+
+## Anexo A. Cómo reproducir el proyecto
+
+```r
+# 1. Clonar el repositorio
+git clone https://github.com/usuario/repositorio.git
+
+# 2. Instalar paquetes (una sola vez)
+install.packages(c("shiny", "bslib", "plotly", "DT", "dplyr", "tidyr",
+                   "ggplot2", "gapminder", "scales", "sandwich", "rmarkdown", "knitr"))
+
+# 3. Ejecutar el dashboard desde la carpeta del proyecto
+shiny::runApp()
+
+# 4. Publicar en shinyapps.io
+rsconnect::setAccountInfo(name = "usuario", token = "TOKEN", secret = "SECRETO")
+rsconnect::deployApp(appFiles = c("app.R", "R/funciones.R"))
+```
+
+## Anexo B. Respuestas a las preguntas de autoevaluación
+
+1. **¿Por qué una serie y un corte usan filtros distintos?** La serie compara cada país consigo mismo en el tiempo; el corte compara países entre sí en una fecha. Mezclarlos produciría fotografías con años distintos o series con saltos.
+2. **¿Qué cambia al ponderar por población?** La unidad de análisis pasa del país a la persona; en 2007 la media pasa de `r round(d07$media_simple, 1)` a `r round(d07$media_pond, 1)` años.
+3. **¿Qué se recalcula al mover un selector?** Solo las salidas que dependen de la expresión reactiva afectada (`datos_corte`, `datos_rango` o `ajuste`).
+4. **¿Qué evidencia sostiene cada conclusión?** Se indica en la sección 5, con el gráfico o modelo correspondiente.
+5. **¿Podría otro equipo ejecutar el proyecto?** Sí: el Anexo A y el `README.md` bastan; no hay archivos externos ni credenciales en el código.
+
+**Decisión justificable:** usar `log10(PIB)` por la concavidad de la relación. **Mejora pendiente implementable:** efectos fijos por país con `fixest` o `plm`.
+
+## Anexo C. Información de la sesión
+
+```{r sesion}
+sessionInfo()
+```

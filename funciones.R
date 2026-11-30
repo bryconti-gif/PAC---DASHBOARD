@@ -1,9 +1,5 @@
 # =====================================================================
-# R/funciones.R
-# Datos, indicadores derivados y funciones analíticas compartidas por
-# app.R (dashboard), informe_PAC.Rmd (RPubs) y presentacion.Rmd.
-# Todo el cálculo "pesado" vive aquí para que cualquier resultado del
-# informe pueda reproducirse con el mismo código que usa el dashboard.
+# funciones.R
 # =====================================================================
 
 suppressPackageStartupMessages({
@@ -36,15 +32,9 @@ etiquetas_term <- c(log_pib = "log10 PIB per cápita", continente = "continente"
 
 # ---------------------------------------------------------------------
 # 2. Base analítica
-#    Unidad de observación: país-año (142 países x 12 cortes = 1 704 filas)
-#    Variables derivadas:
-#      log_pib / log_pop : logaritmo decimal (linealiza la relación)
-#      anio_c            : años transcurridos desde 1952
-#      tramo_vida        : tramo de esperanza de vida (para donut y áreas)
-#      esperada_preston  : esperanza de vida que predice el ingreso, según la
-#                          curva ajustada con TODOS los países de ese año
-#      brecha_preston    : observada - esperada (años). >0: vive más de lo
-#                          que su ingreso "predice"; <0: menos.
+#    Unidad: país-año (142 países × 12 cortes = 1 704 filas).
+#    Derivadas: log_pib, log_pop (logaritmos decimales); anio_c (años
+#    desde 1952); tramo_vida; esperada_preston y brecha_preston.
 # ---------------------------------------------------------------------
 codigos <- country_codes %>%
   mutate(country = as.character(country)) %>%
@@ -77,9 +67,8 @@ desv_pond <- function(x, w) {
 }
 
 # ---------------------------------------------------------------------
-# 4. Ponderación (pregunta guía 2 de la rúbrica)
-#    Indicador con denominador explícito: media simple (denominador = nº de
-#    países) vs. media ponderada (denominador = población total de la muestra).
+# 4. Ponderación: media simple (denominador = nº de países) frente a
+#    media ponderada (denominador = población total de la muestra).
 # ---------------------------------------------------------------------
 resumen_ponderado <- function(df) {
   df %>%
@@ -95,13 +84,11 @@ resumen_ponderado <- function(df) {
 
 # ---------------------------------------------------------------------
 # 5. Descomposición del cambio en esperanza de vida
-#    Delta = (pendiente de Preston del año inicial) x (cambio en log10 PIB)
-#            + resto.
-#    "Efecto ingreso": cuánto habría aumentado la esperanza de vida si el
-#    país se hubiera movido SOLO a lo largo de la curva del año inicial.
-#    "Otros factores": desplazamiento hacia arriba/abajo de la curva
-#    (salud pública, tecnología médica, conflictos, epidemias, etc.).
-#    Es una descomposición descriptiva, no causal.
+#    Δ = pendiente de Preston (año inicial) × Δlog10(PIB) + resto.
+#    "Efecto ingreso" = avance si el país se hubiese movido solo a lo
+#    largo de la curva del año inicial.
+#    "Otros factores" = desplazamiento vertical de la curva.
+#    Descomposición descriptiva, no causal.
 # ---------------------------------------------------------------------
 descomponer <- function(anio_ini, anio_fin) {
   ini <- datos_base %>% filter(year == anio_ini)
@@ -119,7 +106,7 @@ descomponer <- function(anio_ini, anio_fin) {
 }
 
 # ---------------------------------------------------------------------
-# 6. Retrocesos: caídas de la esperanza de vida entre cortes consecutivos
+# 6. Retrocesos: caídas entre cortes consecutivos.
 # ---------------------------------------------------------------------
 caidas_base <- datos_base %>%
   arrange(country, year) %>%
@@ -149,9 +136,8 @@ ajustar_modelo <- function(datos, terminos) {
   lm(reformulate(terminos, response = "lifeExp"), data = datos)
 }
 
-# Coeficientes con IC 95 %. En panel (países repetidos) las observaciones no
-# son independientes: se ofrece la matriz de varianzas agrupada por país
-# (sandwich::vcovCL), con distribución t de G - 1 grados de libertad.
+# Coeficientes con IC 95 %. En panel se usa la matriz de varianzas
+# agrupada por país (sandwich::vcovCL) con t de G − 1 grados de libertad.
 tabla_coef <- function(m, datos, robusto = FALSE) {
   b <- coef(m)
   if (robusto) {
@@ -188,10 +174,10 @@ nombre_termino <- function(x) {
 }
 
 especificaciones <- list(
-  "M1: ingreso"                          = c("log_pib"),
-  "M2: + continente"                     = c("log_pib", "continente"),
-  "M3: + tendencia temporal"             = c("log_pib", "continente", "anio"),
-  "M4: + población"                      = c("log_pib", "continente", "anio", "log_pop"),
+  "M1: ingreso"                            = c("log_pib"),
+  "M2: + continente"                       = c("log_pib", "continente"),
+  "M3: + tendencia temporal"               = c("log_pib", "continente", "anio"),
+  "M4: + población"                        = c("log_pib", "continente", "anio", "log_pop"),
   "M5: + interacción ingreso × continente" = c("log_pib", "continente", "anio", "log_pop", "interaccion")
 )
 
@@ -206,7 +192,7 @@ comparar_modelos <- function(datos, panel) {
   bind_rows(filas)
 }
 
-# Años de esperanza de vida asociados a DUPLICAR el PIB per cápita
+# Años de esperanza de vida asociados a duplicar el PIB per cápita
 efecto_duplicar <- function(m, datos, terminos) {
   con_inter <- "log_pib:continente" %in% terminos
   niveles <- levels(datos$continente)
@@ -228,16 +214,16 @@ modelo_ref <- lm(lifeExp ~ log_pib + continente + anio_c, data = datos_base)
 diccionario <- tibble::tribble(
   ~Variable, ~Descripción, ~Unidad,
   "country", "País", "Texto (142 países)",
-  "continente", "Continente (traducido de gapminder::continent)", "Categoría (5)",
-  "year", "Año de observación; un corte cada cinco años", "Año (1952–2007)",
+  "continente", "Continente traducido de gapminder::continent", "Categoría (5)",
+  "year", "Año de observación (cortes cada cinco años)", "Año (1952–2007)",
   "lifeExp", "Esperanza de vida al nacer", "Años",
   "pop", "Población total", "Habitantes",
-  "gdpPercap", "PIB per cápita (paridad de poder adquisitivo, dólares internacionales)", "US$ por persona",
-  "log_pib", "Logaritmo decimal del PIB per cápita (derivada)", "log10(US$)",
-  "log_pop", "Logaritmo decimal de la población (derivada)", "log10(hab.)",
+  "gdpPercap", "PIB per cápita (PPA, dólares internacionales)", "US$ por persona",
+  "log_pib", "Log10 del PIB per cápita (derivada)", "log10(US$)",
+  "log_pop", "Log10 de la población (derivada)", "log10(hab.)",
   "anio_c", "Años transcurridos desde 1952 (derivada)", "Años",
   "tramo_vida", "Tramo de esperanza de vida: <50, 50–59, 60–69, ≥70 (derivada)", "Categoría (4)",
-  "esperada_preston", "Esperanza de vida que predice la curva ingreso–longevidad del mismo año con los 142 países (derivada)", "Años",
-  "brecha_preston", "lifeExp − esperada_preston: positivo = vive más de lo que su ingreso predice (derivada)", "Años",
-  "iso_alpha", "Código ISO-3 del país, usado para el mapa (gapminder::country_codes)", "Texto (3 letras)"
+  "esperada_preston", "Esperanza de vida predicha por la curva ingreso–longevidad del mismo año (derivada)", "Años",
+  "brecha_preston", "lifeExp − esperada_preston; positivo = vive más de lo que su ingreso predice (derivada)", "Años",
+  "iso_alpha", "Código ISO-3 del país para el mapa (gapminder::country_codes)", "Texto (3 letras)"
 )
