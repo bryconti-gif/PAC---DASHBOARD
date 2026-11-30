@@ -12,7 +12,6 @@ Desarrollar un dashboard interactivo en **R y Shiny** usando la base **Gapminder
 
 * **Dashboard en vivo (shinyapps.io):** [https://gapminder-pac.shinyapps.io/PAC_DASHBOARD/](https://gapminder-pac.shinyapps.io/PAC_DASHBOARD/)
 * **Informe completo (RPubs):** [https://rpubs.com/bryasi/dashi1](https://rpubs.com/bryasi/dashi1)
-* **Presentación (RPubs):** `[Pega aquí el enlace de tu presentación si la publicaste en RPubs]`
 
 ---
 
