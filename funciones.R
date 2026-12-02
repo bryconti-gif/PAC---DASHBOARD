@@ -47,6 +47,7 @@ datos_base <- gapminder %>%
          log_pib = log10(gdpPercap),
          log_pop = log10(pop),
          anio_c = year - 1952,
+         pib_total = gdpPercap * pop,
          tramo_vida = cut(lifeExp, breaks = c(0, 50, 60, 70, Inf),
                           labels = etiquetas_tramo, right = FALSE)) %>%
   select(-continent) %>%
@@ -209,7 +210,54 @@ efecto_duplicar <- function(m, datos, terminos) {
 modelo_ref <- lm(lifeExp ~ log_pib + continente + anio_c, data = datos_base)
 
 # ---------------------------------------------------------------------
-# 8. Diccionario de datos
+# 8. Desigualdad de ingreso entre países
+#    Supuesto: cada habitante recibe el PIB per cápita de su país, por lo
+#    que se mide la desigualdad ENTRE países, no dentro de ellos.
+#    Simple: cada país pesa 1. Ponderada: cada país pesa su población.
+# ---------------------------------------------------------------------
+curva_lorenz <- function(x, w = rep(1, length(x))) {
+  o <- order(x)
+  x <- as.numeric(x[o])
+  w <- as.numeric(w[o])  # pop es entero: evita desbordamiento en cumsum
+  tibble(p = c(0, cumsum(w) / sum(w)),
+         L = c(0, cumsum(x * w) / sum(x * w)))
+}
+
+# Gini = 1 − 2 × área bajo la curva de Lorenz (regla del trapecio)
+gini_lorenz <- function(x, w = rep(1, length(x))) {
+  l <- curva_lorenz(x, w)
+  1 - sum(diff(l$p) * (head(l$L, -1) + tail(l$L, -1)))
+}
+
+# PIB per cápita medio del prop % de países más ricos / más pobres
+ratio_extremos_simple <- function(x, prop) {
+  k <- max(1, floor(length(x) * prop))
+  s <- sort(x)
+  mean(tail(s, k)) / mean(head(s, k))
+}
+
+# Ingreso medio del prop % de personas más ricas / más pobres
+ratio_extremos_pond <- function(x, w, prop) {
+  l <- curva_lorenz(x, w)
+  abajo  <- approx(l$p, l$L, xout = prop, ties = mean)$y
+  arriba <- 1 - approx(l$p, l$L, xout = 1 - prop, ties = mean)$y
+  arriba / abajo
+}
+
+desigualdad_serie <- function(df, prop = 0.10) {
+  df %>%
+    group_by(year) %>%
+    summarise(n_paises = n(),
+              gini_simple = gini_lorenz(gdpPercap),
+              gini_pond = gini_lorenz(gdpPercap, pop),
+              ratio_simple = ratio_extremos_simple(gdpPercap, prop),
+              ratio_pond = ratio_extremos_pond(gdpPercap, pop, prop),
+              pib_total = sum(pib_total),
+              .groups = "drop")
+}
+
+# ---------------------------------------------------------------------
+# 9. Diccionario de datos
 # ---------------------------------------------------------------------
 diccionario <- tibble::tribble(
   ~Variable, ~Descripción, ~Unidad,
@@ -222,8 +270,10 @@ diccionario <- tibble::tribble(
   "log_pib", "Log10 del PIB per cápita (derivada)", "log10(US$)",
   "log_pop", "Log10 de la población (derivada)", "log10(hab.)",
   "anio_c", "Años transcurridos desde 1952 (derivada)", "Años",
+  "pib_total", "PIB total del país = gdpPercap × pop (derivada)", "US$ (PPA)",
   "tramo_vida", "Tramo de esperanza de vida: <50, 50–59, 60–69, ≥70 (derivada)", "Categoría (4)",
   "esperada_preston", "Esperanza de vida predicha por la curva ingreso–longevidad del mismo año (derivada)", "Años",
   "brecha_preston", "lifeExp − esperada_preston; positivo = vive más de lo que su ingreso predice (derivada)", "Años",
   "iso_alpha", "Código ISO-3 del país para el mapa (gapminder::country_codes)", "Texto (3 letras)"
 )
+

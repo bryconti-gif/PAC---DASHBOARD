@@ -1,6 +1,9 @@
 ---
-title: "¿Cuánto explica el ingreso la longevidad? Dashboard de desarrollo humano (Gapminder, 1952–2007)"
-author: "Integrantes que participaron activamente: Farfan Percy Santiago, Huarhua León Doris Evelyn, Jayo Gonzales Manuel, Silva Chavez Bryan Alex — Líder, Valdez Valdez Luis Alberto"
+title: ¿Cuánto explica el ingreso la longevidad? Dashboard de desarrollo humano (Gapminder,
+  1952–2007)
+author: 'Integrantes que participaron activamente: Farfan Percy Santiago, Huarhua
+  León Doris Evelyn, Jayo Gonzales Manuel, Silva Chavez Bryan Alex — Líder, Valdez
+  Valdez Luis Alberto'
 date: "`r format(Sys.Date(), '%d de %B de %Y')`"
 output:
   html_document:
@@ -9,7 +12,9 @@ output:
     number_sections: false
     theme: flatly
     df_print: paged
-lang: es-ES
+  pdf_document:
+    toc: true
+lang: "es-ES"
 ---
 
 ```{r setup, include=FALSE}
@@ -18,23 +23,24 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
 source("funciones.R", encoding = "UTF-8")
 library(plotly)
 library(knitr)
+library(patchwork)          # <-- añadir esta línea
 tema_gg <- theme_minimal(base_size = 12) +
   theme(plot.title = element_text(face = "bold"), legend.position = "bottom")
 ```
 
 # 1. Carátula
 
-**Proyecto:** Dashboard interactivo "¿Cuánto vale el ingreso para vivir más?"  
+**Proyecto:** Dashboard interactivo "¿Cuánto explica el ingreso la longevidad? Dashboard de desarrollo humano (Gapminder, 1952–2007)"  
 **Curso:** Herramientas Informáticas I · **Docente:** Joel Turco Quinto  
-**Integrantes (participación activa):** Farfan Percy Santiago, Huarhua León Doris Evelyn, Jayo Gonzales Manuel, Silva Chavez Bryan Alex — Líder, Valdez Valdez Luis Alberto  
-**Líder del equipo (envía el enlace de RPubs):** Silva Chavez Bryan Alex 
+**Integrantes (participación activa):** Farfan Percy Santiago, Huarhua León Doris Evelyn, Jayo Gonzales Manuel, Silva Chavez Bryan Alex, Valdez Valdez Luis Alberto  
+**Líder del equipo:** Silva Chavez Bryan Alex 
 **Fecha:** `r format(Sys.Date(), "%d/%m/%Y")`
 
 # 2. Objetivo del dashboard
 
 **Objetivo general.** Permitir que cualquier persona explore, con datos de 142 países entre 1952 y 2007, cuánto de la longevidad se asocia al ingreso, cuánto a otros factores y cómo cambian esas conclusiones según la unidad de análisis (países o personas).
 
-**Preguntas que el dashboard responde**
+**Preguntas que el dashboard responde:**
 
 1. ¿Cuánta gente vive realmente en países con cada nivel de esperanza de vida y cómo cambió esa distribución?
 2. ¿Qué parte de la longevidad se asocia al ingreso (curva de Preston) y qué países viven más o menos de lo que su ingreso predice?
@@ -44,19 +50,16 @@ tema_gg <- theme_minimal(base_size = 12) +
 6. ¿Se reducen las brechas entre países y cambia la respuesta al ponderar por población?
 7. ¿Qué asociaciones resisten al controlar por continente, tiempo y tamaño poblacional, y con qué límites?
 
-**Enlaces de los tres productos**
+**Enlaces de los productos**
 
 | Producto | Enlace |
 |---|---|
-| Código del proyecto (GitHub) | [https://github.com/**usuario**/**repositorio**](https://github.com/usuario/repositorio) |
-| Dashboard publicado (shinyapps.io) | [https://**usuario**.shinyapps.io/**aplicacion**/](https://usuario.shinyapps.io/aplicacion/) |
-| Presentación y demostración (videoclase) | [Enlace del video] |
-
-> *Reemplazar los textos en negrita por los enlaces reales antes de publicar en RPubs.*
+| Código del proyecto (GitHub) | [https://github.com/**bryconti-gif**/**PAC---DASHBOARD**](https://github.com/bryconti-gif/PAC---DASHBOARD) |
+| Dashboard publicado (shinyapps.io) | [https://**gapminder-pac**.shinyapps.io/**PAC_DASHBOARD**/](https://gapminder-pac.shinyapps.io/PAC_DASHBOARD/) |
 
 # 3. Características de la base de datos
 
-La base `gapminder` (Bryan, s. f.) contiene indicadores de desarrollo humano por país y año. La unidad de observación es el **país-año**.
+La base `gapminder` (Gapminder Foundation, s. f.) contiene indicadores de desarrollo humano por país y año. La unidad de observación es el **país-año**.
 
 ```{r dicc}
 kable(diccionario, caption = "Diccionario de variables (originales y derivadas)")
@@ -102,17 +105,27 @@ El dashboard (`app.R`) tiene nueve pestañas. Cada una responde una pregunta y c
 | 8 · Modelamiento | Regresión lineal múltiple, coeficientes, diagnóstico y simulador | Asociación controlada y sus límites |
 | Datos y método | Tabla y descarga CSV | Trazabilidad |
 
-```{r capturas, echo=FALSE, results='asis'}
-# Guardar las capturas en la carpeta img/ con estos nombres para que se incluyan solas
-caps <- c("img/01_poblacion.png", "img/02_preston.png", "img/03_descomposicion.png",
-          "img/07_mapa.png", "img/08_modelo.png")
-for (f in caps) {
-  if (file.exists(f)) cat(sprintf("![%s](%s)\n\n", basename(f), f))
-}
-if (!any(file.exists(caps))) cat("*Insertar aquí las capturas de pantalla del dashboard (carpeta `img/`).* \n")
-```
 
-**Video demostrativo:** [Enlace del video].
+```{r capturas, echo=FALSE, out.width='90%', fig.align='center'}
+# Lista de capturas
+caps <- c(
+  "img01_poblacion.png",
+  "img02_preston.png",
+  "img03_descomposicion.png",
+  "img07_mapa.png",
+  "img08_modelo.png"
+)
+
+# Filtrar imágenes existentes
+caps_existentes <- caps[file.exists(caps)]
+
+# Insertar imágenes
+if (length(caps_existentes) > 0) {
+  knitr::include_graphics(caps_existentes)
+} else {
+  cat("No se encuentran las imagenes.")
+}
+```
 
 ## 4.2 Detalles técnicos
 
@@ -298,6 +311,110 @@ plot_ly(m07d, type = "choropleth", locations = ~iso_alpha, z = ~brecha_preston,
          geo = list(showframe = FALSE, projection = list(type = "natural earth")))
 ```
 
+### h) Desigualdad de ingresos
+
+```{r}
+
+# Series de desigualdad para todo el periodo (10 % más rico vs. 10 % más pobre)
+prop_ext <- 0.10
+ds <- desigualdad_serie(datos_base, prop = prop_ext)
+
+d_ini <- ds %>% filter(year == min(year))
+d_fin <- ds %>% filter(year == max(year))
+
+# Participación de cada continente en el PIB total (año inicial y final)
+pib_cont <- datos_base %>%
+  filter(year %in% c(d_ini$year, d_fin$year)) %>%
+  group_by(year, continente) %>%
+  summarise(pib = sum(pib_total), .groups = "drop") %>%
+  group_by(year) %>%
+  mutate(part = pib / sum(pib)) %>%
+  ungroup()
+
+cambio_part <- pib_cont %>%
+  select(year, continente, part) %>%
+  pivot_wider(names_from = year, values_from = part, names_prefix = "a") %>%
+  mutate(cambio = .data[[paste0("a", d_fin$year)]] - .data[[paste0("a", d_ini$year)]]) %>%
+  arrange(desc(cambio))
+
+gana   <- slice_max(cambio_part, cambio, n = 1, with_ties = FALSE)
+pierde <- slice_min(cambio_part, cambio, n = 1, with_ties = FALSE)
+
+
+# Gini simple vs. ponderado por población
+l_gini <- ds %>%
+  select(year, gini_simple, gini_pond) %>%
+  pivot_longer(-year, names_to = "tipo", values_to = "v") %>%
+  mutate(tipo = ifelse(tipo == "gini_simple", lab_simple, lab_pond))
+
+g_gini <- ggplot(l_gini, aes(year, v, colour = tipo)) +
+  geom_line(linewidth = 1) + geom_point() +
+  scale_colour_manual(values = col_tipo, name = NULL) +
+  labs(title = "Coeficiente de Gini del PIB per cápita",
+       x = NULL, y = "Gini") +
+  tema_gg
+
+# Brecha entre extremos
+l_ratio <- ds %>%
+  select(year, ratio_simple, ratio_pond) %>%
+  pivot_longer(-year, names_to = "tipo", values_to = "v") %>%
+  mutate(tipo = ifelse(tipo == "ratio_simple", lab_simple, lab_pond))
+
+g_ratio <- ggplot(l_ratio, aes(year, v, colour = tipo)) +
+  geom_line(linewidth = 1) + geom_point() +
+  scale_colour_manual(values = col_tipo, name = NULL) +
+  labs(title = sprintf("Brecha de ingreso: %d %% más rico vs. %d %% más pobre",
+                       100 * prop_ext, 100 * prop_ext),
+       x = NULL, y = "Veces") +
+  tema_gg
+
+# Curva de Lorenz (ponderada por población) para los extremos del rango
+lorenz <- datos_base %>%
+  filter(year %in% c(d_ini$year, d_fin$year)) %>%
+  group_by(year) %>%
+  group_modify(~ curva_lorenz(.x$gdpPercap, .x$pop) %>%
+                 mutate(gini = gini_lorenz(.x$gdpPercap, .x$pop))) %>%
+  ungroup() %>%
+  mutate(serie = factor(sprintf("%d (Gini %.2f)", year, gini)))
+
+diagonal <- tibble(p = c(0, 1), L = c(0, 1))
+
+g_lorenz <- ggplot(lorenz, aes(p, L)) +
+  geom_line(data = diagonal, colour = "grey60", linetype = "dashed") +
+  geom_line(aes(colour = serie, group = serie), linewidth = 1) +
+  scale_colour_viridis_d(end = 0.85, name = NULL) +
+  scale_x_continuous(labels = percent) +
+  scale_y_continuous(labels = percent) +
+  labs(title = "Curva de Lorenz (ponderada por población)",
+       x = "% acumulado de la población (de más pobre a más rica)",
+       y = "% acumulado del PIB") +
+  tema_gg
+
+# Participación de cada continente en el PIB total
+g_pib <- ggplot(pib_cont, aes(year, part, fill = continente)) +
+  geom_area(alpha = 0.9, colour = "white", linewidth = 0.2) +
+  scale_fill_manual(values = paleta_cont, name = NULL) +
+  scale_y_continuous(labels = percent) +
+  labs(title = "Participación de cada continente en el PIB total",
+       x = NULL, y = "% del PIB total") +
+  tema_gg
+
+(g_gini | g_ratio) / (g_lorenz | g_pib)
+
+tabla_desig <- ds %>%
+  transmute(Año = year,
+            `Gini simple` = round(gini_simple, 3),
+            `Gini ponderado` = round(gini_pond, 3),
+            `Brecha simple (veces)` = round(ratio_simple, 1),
+            `Brecha ponderada (veces)` = round(ratio_pond, 1),
+            `PIB total (billones US$)` = round(pib_total / 1e12, 1))
+kable(tabla_desig, caption = sprintf("Desigualdad de ingreso entre países y entre personas (%d–%d)",
+                                     d_ini$year, d_fin$year))
+
+```
+
+
+
 # 5. Conclusiones
 
 **Hallazgos sustentados en evidencia**
@@ -307,10 +424,11 @@ plot_ly(m07d, type = "choropleth", locations = ~iso_alpha, z = ~brecha_preston,
 3. **La mayor parte del avance no se asocia al crecimiento del ingreso.** Solo el `r percent(ing_tot / tot, accuracy = 1)` del cambio promedio 1952–2007 se asocia al ingreso. Evidencia: descomposición.
 4. **Contar personas o países cambia la respuesta.** La media simple (`r round(d07$media_simple, 1)`) y la ponderada (`r round(d07$media_pond, 1)`) difieren en 2007. Evidencia: pestaña de ponderación.
 5. **Los retrocesos son raros, pero severos y agrupados.** `r nrow(caidas_base)` caídas en `r n_distinct(caidas_base$country)` países; la mayor, `r top_caidas$country[1]` (`r top_caidas$periodo[1]`). Evidencia: pestaña de retrocesos.
+6. **La desigualdad de ingreso entre países no se reduce al mirar personas.** El Gini simple pasó de `r round(d_ini$gini_simple, 2)` a `r round(d_fin$gini_simple, 2)`, mientras que el Gini ponderado por población pasó de `r round(d_ini$gini_pond, 2)` a `r round(d_fin$gini_pond, 2)`. Evidencia: pestaña 9 del dashboard y apartado 4.3(h).
 
 **Bondades del proyecto.** Cada gráfico responde una pregunta; los filtros distinguen foto y serie; todos los indicadores declaran denominador; el informe y el dashboard comparten el mismo código (`R/funciones.R`), por lo que cada cifra se puede reproducir; los modelos incluyen diagnóstico y errores estándar agrupados.
 
-**Limitaciones.** Datos quinquenales y hasta 2007; 142 países; reconstrucciones históricas; modelos observacionales; la descomposición depende de la fecha base elegida; el dashboard no incorpora variables de salud pública o educación que permitirían nombrar los "otros factores".
+**Limitaciones.** Datos quinquenales y hasta 2007; 142 países; reconstrucciones históricas; modelos observacionales; la descomposición depende de la fecha base elegida; el dashboard no incorpora variables de salud pública o educación que permitirían nombrar los "otros factores".(vi)os indicadores de desigualdad de ingreso miden brechas **entre países** y no dentro de cada país, porque se asume que cada habitante recibe el PIB per cápita promedio de su país.
 
 **Recomendaciones y mejoras futuras**
 
@@ -321,15 +439,11 @@ plot_ly(m07d, type = "choropleth", locations = ~iso_alpha, z = ~brecha_preston,
 
 # 6. Referencias bibliográficas
 
-> *Verificar año, volumen y enlaces antes de la entrega final y mantener la sangría francesa en el formato de salida.*
-
-Bryan, J. (s. f.). *Gapminder data*. https://jennybc.github.io/gapminder/reference/gapminder.html
-
 Chang, W., Cheng, J., Allaire, J., Sievert, C., Schloerke, B., Xie, Y., Allen, J., McPherson, J., Dipert, A., y Borges, B. (s. f.). *shiny: Web application framework for R* [Paquete de R]. CRAN. https://CRAN.R-project.org/package=shiny
 
-Cheng, J., y Wickham, H. (2026, 21 de julio). *Migrating to Connect Cloud: Posit's unified publishing solution*. https://posit.co/blog/migrating-connect-cloud-posits-unified-publishing-solution
-
 Deaton, A. (2013). *The great escape: Health, wealth, and the origins of inequality*. Princeton University Press.
+
+Gapminder Foundation. (s. f.). *Gapminder data*. https://www.gapminder.org/data/
 
 Posit. (s. f.-a). *Use reactive expressions*. https://shiny.posit.co/r/getstarted/shiny-basics/lesson6/
 
@@ -355,7 +469,7 @@ Zeileis, A., Köll, S., y Graham, N. (2020). Various versatile variances: An obj
 
 ```r
 # 1. Clonar el repositorio
-git clone https://github.com/usuario/repositorio.git
+git clone https://github.com/bryconti-gif/PAC---DASHBOARD
 
 # 2. Instalar paquetes (una sola vez)
 install.packages(c("shiny", "bslib", "plotly", "DT", "dplyr", "tidyr",
@@ -375,12 +489,5 @@ rsconnect::deployApp(appFiles = c("app.R", "R/funciones.R"))
 2. **¿Qué cambia al ponderar por población?** La unidad de análisis pasa del país a la persona; en 2007 la media pasa de `r round(d07$media_simple, 1)` a `r round(d07$media_pond, 1)` años.
 3. **¿Qué se recalcula al mover un selector?** Solo las salidas que dependen de la expresión reactiva afectada (`datos_corte`, `datos_rango` o `ajuste`).
 4. **¿Qué evidencia sostiene cada conclusión?** Se indica en la sección 5, con el gráfico o modelo correspondiente.
-5. **¿Podría otro equipo ejecutar el proyecto?** Sí: el Anexo A y el `README.md` bastan; no hay archivos externos ni credenciales en el código.
+5. **¿Podría otro equipo ejecutar el proyecto?** Sí: los documentos desarrollados en el link del Anexo A bastaría; no hay archivos externos ni credenciales en el código.
 
-**Decisión justificable:** usar `log10(PIB)` por la concavidad de la relación. **Mejora pendiente implementable:** efectos fijos por país con `fixest` o `plm`.
-
-## Anexo C. Información de la sesión
-
-```{r sesion}
-sessionInfo()
-```

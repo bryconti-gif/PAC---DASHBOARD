@@ -55,8 +55,8 @@ ui <- fluidPage(
                   animate = animationOptions(interval = 1800)),
       sliderInput("rango", "Rango de años (series temporales y comparaciones):",
                   min = 1952, max = 2007, value = c(1952, 2007), step = 5, sep = ""),
-      helpText("El año de corte alimenta el gráfico de dona, la curva de Preston, el mapa, la ponderación por continente y el modelo de corte transversal. ",
-               "El rango de años alimenta las áreas apiladas, la descomposición, las trayectorias, los retrocesos, la convergencia y el modelo de panel."),
+      helpText("El año de corte alimenta el gráfico de dona, la curva de Preston, el mapa, la ponderación por continente, el modelo de corte transversal y las tarjetas de desigualdad. ",
+               "El rango de años alimenta las áreas apiladas, la descomposición, las trayectorias, los retrocesos, la convergencia, el modelo de panel y las series de desigualdad."),
       hr(),
       uiOutput("muestra")
     ),
@@ -79,7 +79,8 @@ ui <- fluidPage(
                    tags$li(strong("Retrocesos: "), "¿cuándo y dónde disminuyó la esperanza de vida entre cortes consecutivos?"),
                    tags$li(strong("Convergencia: "), "¿se reducen las brechas entre países y cómo cambia la respuesta al ponderar por población?"),
                    tags$li(strong("Mapa: "), "¿dónde se concentran los países que superan o quedan por debajo de lo que su ingreso predice?"),
-                   tags$li(strong("Modelamiento: "), "¿qué asociaciones persisten al controlar por continente, tiempo y tamaño poblacional, y con qué limitaciones?")
+                   tags$li(strong("Modelamiento: "), "¿qué asociaciones persisten al controlar por continente, tiempo y tamaño poblacional, y con qué limitaciones?"),
+                   tags$li(strong("Desigualdad de ingreso: "), "¿cómo se reparte el PIB mundial entre continentes y países, y la brecha entre ricos y pobres se amplió o se redujo?")
                  ),
                  interp(strong("Alcance interpretativo. "),
                         "Los resultados y gráficos presentados corresponden a asociaciones observadas en 142 países y no deben interpretarse como efectos causales. ",
@@ -191,6 +192,22 @@ ui <- fluidPage(
                           column(3, selectInput("sim_cont", "Continente:", choices = levels(datos_base$continente), selected = "América")),
                           column(3, sliderInput("sim_anio", "Año:", min = 1952, max = 2007, value = 2007, step = 5, sep = ""))),
                  uiOutput("sim")),
+        
+        # ------------------------------------------------------------ 9
+        tabPanel("9 · Desigualdad de ingreso", br(),
+                 uiOutput("tarjetas_desig"),
+                 br(),
+                 div(class = "well-sm",
+                     fluidRow(
+                       column(4, sliderInput("pct_ext", "Tamaño de los extremos (más ricos vs. más pobres):",
+                                             min = 5, max = 25, value = 10, step = 5, post = " %")),
+                       column(8, checkboxGroupInput("anios_lorenz", "Años a representar en la curva de Lorenz:",
+                                                    choices = anios_disp, selected = c(1952, 2007), inline = TRUE)))),
+                 fluidRow(column(6, plotlyOutput("pib_cont", height = "390px")),
+                          column(6, plotlyOutput("gini_serie", height = "390px"))),
+                 fluidRow(column(6, plotlyOutput("lorenz", height = "420px")),
+                          column(6, plotlyOutput("ratio_serie", height = "420px"))),
+                 uiOutput("txt_desig")),
         
         # ------------------------------------------------------------ Datos
         tabPanel("Datos y método", br(),
@@ -861,6 +878,145 @@ server <- function(input, output, session) {
   })
   
   # ------------------------------------------------------------------
+  # 9 · Desigualdad de ingreso
+  # ------------------------------------------------------------------
+  desig_serie <- reactive({
+    rango_valido()
+    d <- datos_rango()
+    validate(need(n_distinct(d$country) >= 5, "Se necesitan al menos 5 países para medir desigualdad."))
+    desigualdad_serie(d, input$pct_ext / 100)
+  })
+  
+  output$tarjetas_desig <- renderUI({
+    d <- datos_corte()
+    validate(need(nrow(d) >= 5, "Se necesitan al menos 5 países para medir desigualdad."))
+    prop <- input$pct_ext / 100
+    g_s <- gini_lorenz(d$gdpPercap)
+    g_p <- gini_lorenz(d$gdpPercap, d$pop)
+    r_s <- ratio_extremos_simple(d$gdpPercap, prop)
+    r_p <- ratio_extremos_pond(d$gdpPercap, d$pop, prop)
+    fluidRow(
+      column(3, tarjeta(paste("Gini entre países,", input$corte), sprintf("%.2f", g_s),
+                        "cada país cuenta igual (0 = igualdad, 1 = máxima desigualdad)")),
+      column(3, tarjeta(paste("Gini entre personas,", input$corte), sprintf("%.2f", g_p),
+                        "ponderado por población")),
+      column(3, tarjeta("Brecha entre países", sprintf("%.1f veces", r_s),
+                        sprintf("PIB per cápita del %d %% de países más ricos vs. el %d %% más pobre",
+                                input$pct_ext, input$pct_ext))),
+      column(3, tarjeta(paste0("PIB total (billones US$), ", input$corte), sprintf("%.1f", sum(d$pib_total) / 1e12),
+                        sprintf("brecha entre personas (%d %% más rico vs. más pobre): %.1f veces", input$pct_ext, r_p)))
+    )
+  })
+  
+  output$pib_cont <- renderPlotly({
+    rango_valido()
+    d <- datos_rango() %>%
+      group_by(year, continente) %>%
+      summarise(pib = sum(pib_total), .groups = "drop") %>%
+      group_by(year) %>%
+      mutate(part = pib / sum(pib)) %>%
+      ungroup()
+    p <- ggplot(d, aes(year, part, fill = continente, group = continente,
+                       text = paste0(continente, " · ", year, "<br>Participación: ", percent(part, accuracy = 0.1),
+                                     "<br>PIB: US$ ", comma(round(pib / 1e9)), " mil millones"))) +
+      geom_area(alpha = 0.9, colour = "white", linewidth = 0.2) +
+      scale_fill_manual(values = paleta_cont, name = NULL) +
+      scale_y_continuous(labels = percent) +
+      labs(title = "Participación de cada continente\n en el PIB total de la muestra", x = NULL, y = "% del PIB total") +
+      tema_gg
+    ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
+  })
+  
+  output$gini_serie <- renderPlotly({
+    l <- desig_serie() %>%
+      select(year, gini_simple, gini_pond) %>%
+      pivot_longer(-year, names_to = "tipo", values_to = "v") %>%
+      mutate(tipo = ifelse(tipo == "gini_simple", lab_simple, lab_pond))
+    p <- ggplot(l, aes(year, v, colour = tipo, group = tipo,
+                       text = paste0(year, "<br>", tipo, "<br>Gini: ", sprintf("%.3f", v)))) +
+      geom_line(linewidth = 1) + geom_point() +
+      scale_colour_manual(values = col_tipo, name = NULL) +
+      labs(title = "Coeficiente de Gini del PIB per cápita:\n ¿más o menos desigualdad?", x = NULL, y = "Gini") +
+      tema_gg
+    ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
+  })
+  
+  output$lorenz <- renderPlotly({
+    anios <- sort(as.numeric(input$anios_lorenz))
+    validate(need(length(anios) > 0, "Selecciona al menos un año para la curva de Lorenz."))
+    d <- datos_cont() %>% filter(year %in% anios)
+    validate(need(n_distinct(d$country) >= 5, "Se necesitan al menos 5 países para la curva de Lorenz."))
+    curvas <- d %>%
+      group_by(year) %>%
+      group_modify(~ curva_lorenz(.x$gdpPercap, .x$pop) %>%
+                     mutate(gini = gini_lorenz(.x$gdpPercap, .x$pop))) %>%
+      ungroup() %>%
+      mutate(serie = factor(sprintf("%d (Gini %.2f)", year, gini)))
+    diagonal <- tibble(p = c(0, 1), L = c(0, 1))
+    p <- ggplot(curvas, aes(p, L)) +
+      geom_line(data = diagonal, colour = "grey60", linetype = "dashed") +
+      geom_line(aes(colour = serie, group = serie,
+                    text = paste0(year, "<br>El ", percent(p, accuracy = 1), " más pobre de la población<br>recibe el ",
+                                  percent(L, accuracy = 0.1), " del PIB")), linewidth = 1) +
+      scale_colour_viridis_d(end = 0.85, name = NULL) +
+      scale_x_continuous(labels = percent) + scale_y_continuous(labels = percent) +
+      labs(title = "Curva de Lorenz (ponderada por población)",
+           x = "% acumulado de la población (de más pobre a más rica)", y = "% acumulado del PIB") +
+      tema_gg
+    ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.25))
+  })
+  
+  output$ratio_serie <- renderPlotly({
+    l <- desig_serie() %>%
+      select(year, ratio_simple, ratio_pond) %>%
+      pivot_longer(-year, names_to = "tipo", values_to = "v") %>%
+      mutate(tipo = ifelse(tipo == "ratio_simple", lab_simple, lab_pond))
+    p <- ggplot(l, aes(year, v, colour = tipo, group = tipo,
+                       text = paste0(year, "<br>", tipo, "<br>Brecha: ", sprintf("%.1f", v), " veces"))) +
+      geom_line(linewidth = 1) + geom_point() +
+      scale_colour_manual(values = col_tipo, name = NULL) +
+      labs(title = sprintf("Brecha de ingreso: %d %% más rico\n vs. %d %% más pobre", input$pct_ext, input$pct_ext),
+           x = NULL, y = "Veces") +
+      tema_gg
+    ggplotly(p, tooltip = "text") %>% layout(legend = list(orientation = "h", y = -0.2))
+  })
+  
+  output$txt_desig <- renderUI({
+    s <- desig_serie()
+    validate(need(nrow(s) >= 2, "El rango de años debe abarcar al menos dos cortes distintos."))
+    ini <- s[1, ]
+    fin <- s[nrow(s), ]
+    sentido <- function(a, b) if (b < a) "disminuyó" else "aumentó"
+    cont <- datos_rango() %>%
+      filter(year %in% c(ini$year, fin$year)) %>%
+      group_by(year, continente) %>%
+      summarise(pib = sum(pib_total), .groups = "drop") %>%
+      group_by(year) %>%
+      mutate(part = pib / sum(pib)) %>%
+      ungroup() %>%
+      select(-pib) %>%
+      pivot_wider(names_from = year, values_from = part, names_prefix = "a") %>%
+      mutate(cambio = .data[[paste0("a", fin$year)]] - .data[[paste0("a", ini$year)]])
+    gana <- slice_max(cont, cambio, n = 1, with_ties = FALSE)
+    interp(strong("Interpretación de la desigualdad. "),
+           sprintf("Entre %d y %d el Gini entre países (cada país cuenta igual) %s de %.2f a %.2f, ",
+                   ini$year, fin$year, sentido(ini$gini_simple, fin$gini_simple), ini$gini_simple, fin$gini_simple),
+           sprintf("mientras que el Gini entre personas (ponderado por población) %s de %.2f a %.2f. ",
+                   sentido(ini$gini_pond, fin$gini_pond), ini$gini_pond, fin$gini_pond),
+           if (sentido(ini$gini_simple, fin$gini_simple) != sentido(ini$gini_pond, fin$gini_pond))
+             "Las dos medidas se mueven en direcciones distintas: el país típico y la persona típica vivieron procesos diferentes, porque unos pocos países muy poblados (como China o India) pesan mucho en la medida ponderada. "
+           else if (abs(fin$gini_pond - ini$gini_pond) > abs(fin$gini_simple - ini$gini_simple))
+             "La medida ponderada cambia más que la simple, lo que indica que el movimiento se concentra en países muy poblados (como China o India). "
+           else
+             "La medida simple cambia más que la ponderada: el movimiento se concentra en países de menor población. ",
+           if (nrow(cont) > 1 && gana$cambio > 0)
+             sprintf("%s es el continente que más ganó participación en el PIB total (%+.1f puntos porcentuales). ",
+                     gana$continente, 100 * gana$cambio),
+           br(), em("Limitación: se asume que todos los habitantes de un país reciben su PIB per cápita promedio, ",
+                    "por lo que estos indicadores miden la desigualdad entre países y no la desigualdad dentro de cada país."))
+  })
+  
+  # ------------------------------------------------------------------
   # Datos y método
   # ------------------------------------------------------------------
   output$tab_dicc <- renderDT(datatable(diccionario, rownames = FALSE, options = list(dom = "t", pageLength = 15)))
@@ -870,6 +1026,7 @@ server <- function(input, output, session) {
       transmute(País = country, Continente = continente, Año = year,
                 `Esperanza de vida` = round(lifeExp, 1), Población = pop,
                 `PIB per cápita` = round(gdpPercap, 0),
+                `PIB total (mil millones US$)` = round(pib_total / 1e9, 1),
                 `Brecha de Preston` = round(brecha_preston, 2), `Tramo de vida` = tramo_vida)
   })
   output$tab_datos <- renderDT(datatable(datos_tabla(), rownames = FALSE, filter = "top",
